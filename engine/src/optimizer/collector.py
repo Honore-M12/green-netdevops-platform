@@ -1,6 +1,7 @@
 """Normalize observed platform state for the decision engine."""
 
 import math
+from dataclasses import replace
 
 from optimizer.config import EngineConfig
 from optimizer.detectors import KNOWN_NODES
@@ -96,7 +97,7 @@ class PlatformCollector:
         self.network = network
         self.config = config
 
-    def collect(self, now: float) -> tuple[SafetyState, float]:
+    def collect_inventory(self, now: float) -> SafetyState:
         from optimizer.models import NodeState
 
         containers = self.docker.inspect_nodes()
@@ -135,6 +136,25 @@ class PlatformCollector:
 
         if len(nodes) != len(KNOWN_NODES) or {node.name for node in nodes} != KNOWN_NODES:
             raise InvalidMetricError("Invalid Kubernetes inventory")
+
+        return SafetyState(
+            timestamp=now,
+            nodes=tuple(nodes),
+            pods=pods,
+            links=tuple(links),
+            prometheus_ok=False,
+            metrics_valid=False,
+            oldest_metric_timestamp=None,
+            kubernetes_ok=True,
+            docker_ok=True,
+            network_ok=True,
+            journal_ok=False,
+        )
+
+    def collect(self, now: float) -> tuple[SafetyState, float]:
+        state = self.collect_inventory(now)
+        nodes = state.nodes
+        pods = state.pods
 
         oldest = now
         observations = {}
@@ -235,18 +255,11 @@ class PlatformCollector:
             * self.config.node_cpu_capacity
         )
 
-        state = SafetyState(
-            timestamp=now,
-            nodes=tuple(nodes),
-            pods=pods,
-            links=tuple(links),
+        state = replace(
+            state,
             prometheus_ok=True,
             metrics_valid=True,
             oldest_metric_timestamp=oldest,
-            kubernetes_ok=True,
-            docker_ok=True,
-            network_ok=True,
-            journal_ok=False,
         )
 
         return state, used_cpu

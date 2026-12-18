@@ -1,0 +1,246 @@
+"""Platform adapter for verified node operations."""
+
+import time
+
+from optimizer.actions.network import LINK_TOPOLOGY
+from optimizer.config import ALLOWED_STOPPABLE_NODES
+from optimizer.decisions import Action
+from optimizer.evaluation import evaluate_state
+from optimizer.journal import JournalError
+from optimizer.models import ExternalServiceError
+from optimizer.safety import hydrate_safety_state
+
+NODE_LINKS = {topology[0]: link_id for link_id, topology in LINK_TOPOLOGY.items()}
+
+
+class PlatformNodeOperations:
+    def __init__(
+        self,
+        *,
+        collector,
+        kubernetes,
+        docker,
+        network,
+        journal,
+        transactions,
+        config,
+        stop_node,
+        start_node,
+    ):
+        self.collector = collector
+        self.kubernetes = kubernetes
+        self.docker = docker
+        self.network = network
+        self.journal = journal
+        self.transactions = transactions
+        self.config = config
+        self._stop_node = stop_node
+        self._start_node = start_node
+
+    def _authorize(self, node):
+        if node not in ALLOWED_STOPPABLE_NODES or node not in self.config.guards.stoppable_nodes:
+            raise ExternalServiceError(f"Unauthorized node: {node}")
+
+    def _authorize_mutation(self, node):
+        self._authorize(node)
+
+        if self.config.dry_run:
+            raise ExternalServiceError("Platform mutation forbidden in dry-run")
+
+    def revalidate_consolidation(self, node):
+        self._authorize_mutation(node)
+
+        state, used_cpu = self.collector.collect(time.time())
+
+        state = hydrate_safety_state(
+            state,
+            self.journal,
+            self.transactions,
+        )
+
+        evaluation = evaluate_state(
+            self.collector.prometheus,
+            state,
+            used_cpu,
+            self.config,
+        )
+
+        if evaluation.decision.action != Action.CONSOLIDATE or evaluation.decision.target != node:
+            raise ExternalServiceError(
+                f"Consolidation decision no longer valid: {evaluation.decision.reason}"
+            )
+
+        if evaluation.guard is None or not evaluation.guard.allowed:
+            reason = (
+                evaluation.guard.reason if evaluation.guard is not None else "missing_guard_result"
+            )
+
+            raise ExternalServiceError(f"Consolidation guard rejected: {reason}")
+
+    def cordon(self, node):
+        self._authorize_mutation(node)
+        self.kubernetes.cordon(node)
+
+    def is_cordoned(self, node):
+        self._authorize(node)
+        return self.kubernetes.is_cordoned(node)
+
+    def drain(self, node):
+        self._authorize_mutation(node)
+        self.kubernetes.drain(node)
+
+    def verify_evacuated_workloads(self, node):
+        self._authorize(node)
+
+        return self.kubernetes.verify_evacuated_workloads(node)
+
+    def disable_link(self, node):
+        self._authorize_mutation(node)
+        self.network.disable(NODE_LINKS[node])
+
+    def enable_link(self, node):
+        self._authorize_mutation(node)
+        self.network.enable(NODE_LINKS[node])
+
+    def link_status(self, node):
+        self._authorize(node)
+
+        return self.network.get_link(NODE_LINKS[node]).status
+
+    def container_running(self, node):
+        self._authorize(node)
+
+        containers = self.docker.inspect_nodes()
+
+        if node not in containers:
+            raise ExternalServiceError(f"Container missing: {node}")
+
+        return containers[node].running
+
+    def node_ready(self, node):
+        self._authorize(node)
+        return self.kubernetes.node_ready(node)
+
+    def stop_node(self, node):
+        self._authorize_mutation(node)
+
+        if not self.is_cordoned(node):
+            raise ExternalServiceError("Cannot stop an uncordoned node")
+
+        if not self.verify_evacuated_workloads(node):
+            raise ExternalServiceError("Workload evacuation no longer confirmed")
+
+        if self.link_status(node) != "down":
+            raise ExternalServiceError("Cannot stop node before link is down")
+
+        try:
+            result = self._stop_node(node)
+
+            if result is False:
+                raise ExternalServiceError("Node stop reported failure")
+
+        except Exception as exc:
+            raise ExternalServiceError(f"Node stop failed: {exc}") from exc
+
+        if self.container_running(node):
+            raise ExternalServiceError("Container still running after stop")
+
+    def start_node(self, node):
+        self._authorize_mutation(node)
+
+        if self.link_status(node) != "up":
+            raise ExternalServiceError("Cannot start node before link is up")
+
+        if self.container_running(node):
+            return
+
+        try:
+            result = self._start_node(node)
+
+            if result is False:
+                raise ExternalServiceError("Node start reported failure")
+
+        except Exception as exc:
+            raise ExternalServiceError(f"Node start failed: {exc}") from exc
+
+        if not self.container_running(node):
+            raise ExternalServiceError("Container not running after start")
+
+    def uncordon(self, node):
+        self._authorize_mutation(node)
+
+        if not self.container_running(node):
+            raise ExternalServiceError("Cannot uncordon a stopped container")
+
+        if not self.node_ready(node):
+            raise ExternalServiceError("Cannot uncordon a NotReady node")
+
+        if self.link_status(node) != "up":
+            raise ExternalServiceError("Cannot uncordon before link is up")
+
+        self.kubernetes.uncordon(node)
+
+    def revalidate_restoration(self, node):
+        self._authorize_mutation(node)
+
+        state, used_cpu = self.collector.collect(time.time())
+
+        state = hydrate_safety_state(
+            state,
+            self.journal,
+            self.transactions,
+        )
+
+        evaluation = evaluate_state(
+            self.collector.prometheus,
+            state,
+            used_cpu,
+            self.config,
+        )
+
+        if evaluation.decision.action != Action.RESTORE or evaluation.decision.target != node:
+            raise ExternalServiceError(
+                f"Restoration decision no longer valid: {evaluation.decision.reason}"
+            )
+
+        if evaluation.guard is None or not evaluation.guard.allowed:
+            reason = (
+                evaluation.guard.reason if evaluation.guard is not None else "missing_guard_result"
+            )
+
+            raise ExternalServiceError(f"Restoration guard rejected: {reason}")
+
+    def revalidate_recovery(self, node):
+        """Validate a security recovery independently of Prometheus."""
+        from optimizer.reconciliation import plan_reconciliation
+
+        self._authorize_mutation(node)
+
+        state = self.collector.collect_inventory(time.time())
+
+        plan = plan_reconciliation(
+            state.nodes,
+            state.links,
+            self.config,
+        )
+
+        if plan.blocked:
+            raise ExternalServiceError(f"Recovery blocked: {plan.reason}")
+
+        if node not in plan.restore_nodes:
+            raise ExternalServiceError("Node no longer requires recovery")
+
+        try:
+            pending = self.transactions.read()
+        except JournalError as exc:
+            raise ExternalServiceError(f"Transaction unavailable: {exc}") from exc
+
+        if pending is not None and (
+            pending.target != node
+            or pending.action
+            not in {
+                Action.CONSOLIDATE.value,
+                Action.RESTORE.value,
+            }
+        ):
+            raise ExternalServiceError("Conflicting unfinished transaction")

@@ -252,3 +252,432 @@ def test_restoration_evaluation(config, state):
     assert result.decision.action == Action.RESTORE
     assert result.decision.target == TARGET
     assert result.guard.allowed
+
+
+class ReadOnlyCollector:
+    def __init__(self, state, fault=None):
+        self.state = state
+        self.prometheus = HistoricalPrometheus(state, fault)
+
+    def collect_inventory(self, now):
+        return replace(self.state, timestamp=now)
+
+    def collect(self, now):
+        return replace(self.state, timestamp=now), 0.8
+
+
+@pytest.fixture
+def runtime_factory(tmp_path, config, state):
+    from optimizer.journal import DecisionJournal
+    from optimizer.observability import OptimizerMetrics
+    from optimizer.runtime import OptimizerRuntime
+    from optimizer.transactions import TransactionStore
+
+    def create(
+        *,
+        dry_run=True,
+        initialize=True,
+        fault=None,
+        platform_state=None,
+    ):
+        journal = DecisionJournal(tmp_path / "decisions.jsonl")
+
+        if initialize:
+            journal.initialize()
+
+        settings = config.model_copy(update={"dry_run": dry_run})
+
+        return OptimizerRuntime(
+            collector=ReadOnlyCollector(platform_state or state, fault),
+            config=settings,
+            journal=journal,
+            transactions=TransactionStore(tmp_path),
+            metrics=OptimizerMetrics(dry_run),
+            run_id="integration-test",
+        )
+
+    return create
+
+
+def test_runtime_dry_run(runtime_factory):
+    runtime = runtime_factory()
+
+    with runtime.transactions.exclusive():
+        result = runtime.cycle(NOW)
+
+    assert result.decision.action == Action.CONSOLIDATE
+    assert result.result == "skipped"
+    assert result.detail.startswith("dry_run:")
+    assert result.journaled
+
+    entries = runtime.journal.read()
+
+    assert len(entries) == 1
+    assert entries[0].dry_run
+    assert entries[0].result == "skipped"
+    assert runtime.journal.last_node_action() is None
+    assert runtime.transactions.read() is None
+
+
+def test_runtime_missing_journal(runtime_factory):
+    runtime = runtime_factory(initialize=False)
+
+    with runtime.transactions.exclusive():
+        result = runtime.cycle(NOW)
+
+    assert result.result == "skipped"
+    assert result.detail == "journal_unavailable"
+    assert not result.journaled
+    assert not runtime.journal.path.exists()
+
+
+def test_runtime_corrupted_journal(runtime_factory):
+    runtime = runtime_factory()
+
+    runtime.journal.path.write_text("invalid\n")
+
+    with runtime.transactions.exclusive():
+        result = runtime.cycle(NOW)
+
+    assert result.result == "skipped"
+    assert not result.journaled
+
+    assert runtime.journal.path.read_text() == "invalid\n"
+
+
+def test_runtime_pending_transaction(runtime_factory):
+    runtime = runtime_factory()
+
+    with runtime.transactions.exclusive():
+        runtime.transactions.begin(
+            Action.CONSOLIDATE,
+            TARGET,
+            NOW - 30,
+        )
+
+        result = runtime.cycle(NOW)
+
+    assert result.detail == "unfinished_transaction"
+    assert runtime.transactions.read() is not None
+
+
+def test_runtime_persistent_cooldown(runtime_factory):
+    from optimizer.journal import make_entry
+
+    runtime = runtime_factory()
+
+    runtime.journal.append(
+        make_entry(
+            run_id="previous-run",
+            action=Action.CONSOLIDATE,
+            target=TARGET,
+            observed={},
+            dry_run=False,
+            result="success",
+            detail="previous action",
+            timestamp=NOW - 60,
+        )
+    )
+
+    with runtime.transactions.exclusive():
+        result = runtime.cycle(NOW)
+
+    assert result.result == "skipped"
+    assert result.detail == "node_action_cooldown"
+
+
+def test_runtime_real_execution_disabled(runtime_factory):
+    runtime = runtime_factory(dry_run=False)
+
+    with runtime.transactions.exclusive():
+        result = runtime.cycle(NOW)
+
+    assert result.result == "skipped"
+    assert result.detail == "action_executor_not_available"
+    assert runtime.transactions.read() is None
+
+
+def test_runtime_invalid_history(runtime_factory):
+    runtime = runtime_factory(fault="stale")
+
+    with runtime.transactions.exclusive():
+        result = runtime.cycle(NOW)
+
+    assert result.result == "skipped"
+    assert "invalid_observations" in result.detail
+    assert result.journaled
+
+
+def test_runtime_startup_recovery(runtime_factory, state):
+    nodes = tuple(
+        replace(
+            node,
+            ready=False,
+            schedulable=False,
+            container_running=False,
+        )
+        if node.name == TARGET
+        else node
+        for node in state.nodes
+    )
+
+    links = tuple(
+        replace(link, status="down") if link.node == TARGET else link for link in state.links
+    )
+
+    runtime = runtime_factory(platform_state=replace(state, nodes=nodes, links=links))
+
+    with runtime.transactions.exclusive():
+        result = runtime.cycle(NOW)
+
+    assert result.detail == "startup_recovery_required"
+    assert not runtime.startup_checked
+
+    entry = runtime.journal.read()[-1]
+
+    assert entry.observed["restore_nodes"] == [TARGET]
+
+
+class FakeTransactionalExecutor:
+    def __init__(
+        self,
+        transactions,
+        action,
+        *,
+        degraded=False,
+    ):
+        self.transactions = transactions
+        self.action = action
+        self.degraded = degraded
+        self.calls = []
+
+    def execute(self, node, *, resume=False):
+        from optimizer.actions.interfaces import ActionOutcome
+
+        self.calls.append((node, resume))
+
+        if not resume:
+            self.transactions.begin(
+                self.action,
+                node,
+                NOW,
+            )
+
+        if self.degraded:
+            self.transactions.advance("recovery_required")
+
+            return ActionOutcome(
+                "failed",
+                "simulated_recovery_required",
+                ("cordon_verified",),
+                degraded=True,
+            )
+
+        self.transactions.advance("final_state_verified")
+
+        return ActionOutcome(
+            "success",
+            "simulated_action_completed",
+            ("final_state_verified",),
+        )
+
+
+def test_runtime_commits_successful_action(runtime_factory):
+    runtime = runtime_factory(dry_run=False)
+
+    executor = FakeTransactionalExecutor(
+        runtime.transactions,
+        Action.CONSOLIDATE,
+    )
+
+    runtime.consolidation_executor = executor
+
+    with runtime.transactions.exclusive():
+        result = runtime.cycle(NOW)
+
+    assert result.result == "success"
+    assert result.journaled
+    assert executor.calls == [(TARGET, False)]
+
+    assert runtime.transactions.read() is None
+
+    entry = runtime.journal.read()[-1]
+
+    assert entry.result == "success"
+    assert entry.observed["transaction"]["target"] == TARGET
+
+
+def test_runtime_keeps_failed_transaction(runtime_factory):
+    runtime = runtime_factory(dry_run=False)
+
+    executor = FakeTransactionalExecutor(
+        runtime.transactions,
+        Action.CONSOLIDATE,
+        degraded=True,
+    )
+
+    runtime.consolidation_executor = executor
+
+    with runtime.transactions.exclusive():
+        result = runtime.cycle(NOW)
+        next_result = runtime.cycle(NOW + 30)
+
+    assert result.result == "failed"
+    assert runtime.halted
+
+    assert runtime.transactions.read() is not None
+
+    assert next_result.detail == ("engine_halted_reconciliation_required")
+
+    assert len(executor.calls) == 1
+
+
+def test_runtime_preserves_transaction_on_journal_failure(runtime_factory, monkeypatch):
+    from optimizer.journal import JournalError
+
+    runtime = runtime_factory(dry_run=False)
+
+    runtime.consolidation_executor = FakeTransactionalExecutor(
+        runtime.transactions,
+        Action.CONSOLIDATE,
+    )
+
+    def fail_append(entry):
+        raise JournalError("Injected write failure")
+
+    monkeypatch.setattr(
+        runtime.journal,
+        "append",
+        fail_append,
+    )
+
+    with runtime.transactions.exclusive():
+        result = runtime.cycle(NOW)
+
+    assert not result.journaled
+    assert runtime.halted
+    assert runtime.transactions.read() is not None
+
+
+def test_runtime_dry_run_never_calls_executor(runtime_factory):
+    runtime = runtime_factory()
+
+    executor = FakeTransactionalExecutor(
+        runtime.transactions,
+        Action.CONSOLIDATE,
+    )
+
+    runtime.consolidation_executor = executor
+
+    with runtime.transactions.exclusive():
+        result = runtime.cycle(NOW)
+
+    assert result.result == "skipped"
+    assert executor.calls == []
+    assert runtime.transactions.read() is None
+
+
+def test_recovery_does_not_require_prometheus(runtime_factory, state, monkeypatch):
+    from optimizer.models import ExternalServiceError
+
+    nodes = tuple(
+        replace(
+            node,
+            ready=False,
+            schedulable=False,
+            container_running=False,
+        )
+        if node.name == TARGET
+        else node
+        for node in state.nodes
+    )
+
+    links = tuple(
+        replace(link, status="down") if link.node == TARGET else link for link in state.links
+    )
+
+    runtime = runtime_factory(
+        dry_run=False,
+        platform_state=replace(state, nodes=nodes, links=links),
+    )
+
+    def prometheus_unavailable(now):
+        raise ExternalServiceError("Prometheus unavailable")
+
+    monkeypatch.setattr(
+        runtime.collector,
+        "collect",
+        prometheus_unavailable,
+    )
+
+    executor = FakeTransactionalExecutor(
+        runtime.transactions,
+        Action.RESTORE,
+    )
+
+    runtime.recovery_executor = executor
+
+    with runtime.transactions.exclusive():
+        runtime.transactions.begin(
+            Action.CONSOLIDATE,
+            TARGET,
+            NOW - 30,
+        )
+
+        result = runtime.cycle(NOW)
+
+    assert result.result == "success"
+    assert result.decision.action == Action.RESTORE
+    assert executor.calls == [(TARGET, True)]
+    assert runtime.transactions.read() is None
+
+
+def test_already_recorded_transaction_is_not_replayed(
+    runtime_factory,
+):
+    from optimizer.journal import make_entry
+    from optimizer.runtime import transaction_identity
+
+    runtime = runtime_factory(dry_run=False)
+
+    executor = FakeTransactionalExecutor(
+        runtime.transactions,
+        Action.RESTORE,
+    )
+
+    runtime.recovery_executor = executor
+
+    with runtime.transactions.exclusive():
+        runtime.transactions.begin(
+            Action.RESTORE,
+            TARGET,
+            NOW - 30,
+        )
+
+        runtime.transactions.advance("final_state_verified")
+
+        pending = runtime.transactions.read()
+
+        runtime.journal.append(
+            make_entry(
+                run_id="previous-run",
+                action=Action.RESTORE,
+                target=TARGET,
+                observed={
+                    "transaction": transaction_identity(pending),
+                },
+                dry_run=False,
+                result="success",
+                detail="previous restoration",
+            )
+        )
+
+        result = runtime.cycle(NOW)
+
+    assert result.detail == "recorded_transaction_resolved"
+    assert executor.calls == []
+    assert runtime.transactions.read() is None
+
+    successful_actions = [entry for entry in runtime.journal.read() if entry.result == "success"]
+
+    assert len(successful_actions) == 1
