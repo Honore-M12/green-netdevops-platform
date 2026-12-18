@@ -681,3 +681,307 @@ def test_already_recorded_transaction_is_not_replayed(
     successful_actions = [entry for entry in runtime.journal.read() if entry.result == "success"]
 
     assert len(successful_actions) == 1
+
+
+class RightsizingPrometheus(HistoricalPrometheus):
+    def __init__(
+        self,
+        state,
+        *,
+        usage=0.1,
+        fault=None,
+    ):
+        super().__init__(state, fault)
+        self.usage = usage
+
+    def history(self, metric, start, end, step, **kwargs):
+        if metric != "green_pod_cpu_usage_cores":
+            return super().history(metric, start, end, step, **kwargs)
+
+        times = [start + offset for offset in range(0, int(end - start) + 1, step)]
+
+        if self.fault == "missing_usage":
+            times.pop(5)
+
+        return [
+            MetricSeries(
+                {
+                    "namespace": pod.namespace,
+                    "pod": pod.name,
+                    "node": pod.node,
+                },
+                tuple(
+                    MetricSample(
+                        timestamp,
+                        (self.usage(timestamp) if callable(self.usage) else self.usage),
+                    )
+                    for timestamp in times
+                ),
+            )
+            for pod in self.state.pods
+            if pod.node is not None
+        ]
+
+
+@pytest.mark.parametrize(
+    ("usage", "expected_request"),
+    [
+        (0.10, 150),
+        (0.1001, 151),
+        (0.02, 50),
+    ],
+)
+def test_rightsizing_request_calculation(config, state, usage, expected_request):
+    from optimizer.rightsizing import detect_rightsizing
+
+    report = detect_rightsizing(
+        RightsizingPrometheus(state, usage=usage),
+        state,
+        config,
+    )
+
+    assert len(report.candidates) == 1
+
+    candidate = report.candidates[0]
+
+    assert candidate.current_request_m == 1000
+    assert candidate.new_request_m == expected_request
+    assert candidate.saved_cpu_m == 1000 - expected_request
+
+
+@pytest.mark.parametrize(
+    "usage",
+    [
+        0.30,
+        lambda timestamp: 0.31 if timestamp == NOW - 150 else 0.1,
+    ],
+)
+def test_rightsizing_requires_continuous_underutilization(config, state, usage):
+    from optimizer.rightsizing import detect_rightsizing
+
+    report = detect_rightsizing(
+        RightsizingPrometheus(state, usage=usage),
+        state,
+        config,
+    )
+
+    assert report.candidates == ()
+
+    assert report.rejected["default/web"] == "underutilization_condition_not_satisfied"
+
+
+def test_rightsizing_historical_peak_prevents_reduction(config, state):
+    from optimizer.rightsizing import detect_rightsizing
+
+    prometheus = RightsizingPrometheus(
+        state,
+        usage=lambda timestamp: 0.9 if timestamp < NOW - 300 else 0.1,
+    )
+
+    report = detect_rightsizing(prometheus, state, config)
+
+    assert report.candidates == ()
+
+    assert report.rejected["default/web"] == "no_cpu_reduction_possible"
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"critical": True},
+        {"namespace": "monitoring"},
+        {"owner_kind": "DaemonSet"},
+        {"owner_kind": "Job"},
+    ],
+)
+def test_rightsizing_excluded_pods(config, state, changes):
+    from optimizer.rightsizing import detect_rightsizing
+
+    state = replace(
+        state,
+        pods=(replace(state.pods[0], **changes),),
+    )
+
+    report = detect_rightsizing(
+        RightsizingPrometheus(state),
+        state,
+        config,
+    )
+
+    assert report.candidates == ()
+
+
+@pytest.mark.parametrize(
+    ("elapsed", "allowed"),
+    [
+        (599, False),
+        (600, True),
+    ],
+)
+def test_rightsizing_cooldown(config, state, elapsed, allowed):
+    from optimizer.rightsizing import detect_rightsizing
+
+    report = detect_rightsizing(
+        RightsizingPrometheus(state),
+        state,
+        config,
+        last_actions={
+            "default/web": NOW - elapsed,
+        },
+    )
+
+    assert bool(report.candidates) is allowed
+
+
+def test_rightsizing_missing_history(config, state):
+    from optimizer.rightsizing import detect_rightsizing
+
+    report = detect_rightsizing(
+        RightsizingPrometheus(state, fault="missing_usage"),
+        state,
+        config,
+    )
+
+    assert report.candidates == ()
+
+    assert report.rejected["default/web"] == "incomplete_pod_history"
+
+
+def test_rightsizing_stale_history(config, state):
+    from optimizer.rightsizing import detect_rightsizing
+
+    with pytest.raises(InvalidMetricError):
+        detect_rightsizing(
+            RightsizingPrometheus(state, fault="stale"),
+            state,
+            config,
+        )
+
+
+def test_rightsizing_unavailable_journal(config, state):
+    from optimizer.rightsizing import detect_rightsizing
+
+    state = replace(state, journal_ok=False)
+
+    with pytest.raises(InvalidMetricError):
+        detect_rightsizing(
+            RightsizingPrometheus(state),
+            state,
+            config,
+        )
+
+
+@pytest.mark.parametrize("dry_run", [True, False])
+def test_runtime_rightsizing(runtime_factory, state, dry_run):
+    from unittest.mock import Mock
+
+    pods = (
+        replace(
+            state.pods[0],
+            cpu_request=1.0,
+        ),
+        replace(
+            state.pods[0],
+            name="web-second",
+            cpu_request=0.9,
+        ),
+    )
+
+    runtime = runtime_factory(
+        dry_run=dry_run,
+        platform_state=replace(state, pods=pods),
+    )
+
+    plan = Mock()
+
+    plan.target = "default/deployment/web"
+
+    plan.observed.return_value = {
+        "old_request_m": 1000,
+        "new_request_m": 150,
+        "affected_pods": ["default/web"],
+    }
+
+    executor = Mock()
+    executor.propose.return_value = (plan, {})
+
+    transactional = FakeTransactionalExecutor(
+        runtime.transactions,
+        Action.RIGHTSIZE,
+    )
+
+    executor.execute.side_effect = lambda selected: transactional.execute(selected.target)
+
+    runtime.rightsizing_executor = executor
+
+    with runtime.transactions.exclusive():
+        result = runtime.cycle(NOW)
+
+    assert result.decision.action == Action.RIGHTSIZE
+    assert result.journaled
+    assert runtime.transactions.read() is None
+
+    if dry_run:
+        assert result.result == "skipped"
+        executor.execute.assert_not_called()
+    else:
+        assert result.result == "success"
+        executor.execute.assert_called_once_with(plan)
+
+        assert runtime.journal.last_rightsize(plan.target) is not None
+
+
+def test_rightsizing_failed_patch_preserves_transaction(runtime_factory, monkeypatch):
+    from unittest.mock import Mock
+
+    from optimizer.actions.rightsizing import RightsizingExecutor
+    from optimizer.actions.workloads import WorkloadPlan
+
+    runtime = runtime_factory(dry_run=False)
+
+    plan = WorkloadPlan(
+        namespace="default",
+        kind="Deployment",
+        name="web",
+        uid="dep-001",
+        resource_version="100",
+        generation=1,
+        container="web",
+        raw_request="500m",
+        current_request_m=500,
+        new_request_m=150,
+        replicas=1,
+        affected_pods=("default/web",),
+        limits={"cpu": "1"},
+        other_requests={"memory": "128Mi"},
+    )
+
+    workloads = Mock()
+
+    workloads.patch_and_verify.side_effect = InvalidMetricError("Simulated rollout failure")
+
+    executor = RightsizingExecutor(
+        collector=runtime.collector,
+        workloads=workloads,
+        journal=runtime.journal,
+        transactions=runtime.transactions,
+        config=runtime.config,
+    )
+
+    monkeypatch.setattr(
+        executor,
+        "propose",
+        lambda state: (plan, {}),
+    )
+
+    with runtime.transactions.exclusive():
+        result = executor.execute(plan)
+
+    assert result.result == "failed"
+    assert result.degraded
+
+    pending = runtime.transactions.read()
+
+    assert pending.action == Action.RIGHTSIZE.value
+    assert pending.target == plan.target
+    assert pending.step == "recovery_required"

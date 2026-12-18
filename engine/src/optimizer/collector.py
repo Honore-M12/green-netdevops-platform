@@ -100,6 +100,8 @@ class PlatformCollector:
     def collect_inventory(self, now: float) -> SafetyState:
         from optimizer.models import NodeState
 
+        now = int(now)
+
         containers = self.docker.inspect_nodes()
         kube_nodes = self.kubernetes.list_nodes()
         pods = self.kubernetes.list_pods()
@@ -153,6 +155,7 @@ class PlatformCollector:
 
     def collect(self, now: float) -> tuple[SafetyState, float]:
         state = self.collect_inventory(now)
+        now = state.timestamp
         nodes = state.nodes
         pods = state.pods
 

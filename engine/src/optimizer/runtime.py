@@ -47,6 +47,7 @@ class OptimizerRuntime:
         consolidation_executor=None,
         restoration_executor=None,
         recovery_executor=None,
+        rightsizing_executor=None,
     ):
         self.collector = collector
         self.config = config
@@ -58,6 +59,7 @@ class OptimizerRuntime:
         self.consolidation_executor = consolidation_executor
         self.restoration_executor = restoration_executor
         self.recovery_executor = recovery_executor
+        self.rightsizing_executor = rightsizing_executor
 
         self.startup_checked = False
         self.halted = False
@@ -316,6 +318,51 @@ class OptimizerRuntime:
             },
         )
 
+    def _evaluate_rightsizing(self, state, observed):
+        if self.rightsizing_executor is None:
+            return None
+
+        try:
+            plan, rejected = self.rightsizing_executor.propose(state)
+
+        except (ExternalServiceError, JournalError) as exc:
+            return self._skip(
+                f"rightsizing_observations_unavailable: {exc}",
+                observed,
+            )
+
+        observed["rightsizing_rejections"] = rejected
+
+        if plan is None:
+            return None
+
+        decision = Decision(
+            Action.RIGHTSIZE,
+            plan.target,
+            "sustained_cpu_underutilization",
+        )
+
+        details = {
+            **observed,
+            **plan.observed(),
+        }
+
+        if self.config.dry_run:
+            return self._finish(
+                decision,
+                "skipped",
+                "dry_run: sustained_cpu_underutilization",
+                details,
+            )
+
+        outcome = self.rightsizing_executor.execute(plan)
+
+        return self._finish_action(
+            decision,
+            outcome,
+            details,
+        )
+
     def cycle(self, now: float) -> CycleResult:
         if self.halted:
             return self._skip("engine_halted_reconciliation_required")
@@ -365,6 +412,15 @@ class OptimizerRuntime:
         decision = evaluation.decision
 
         if not decision.actionable:
+            if not decision.reason.startswith(("invalid_", "collection_failed")):
+                rightsizing = self._evaluate_rightsizing(
+                    state,
+                    observed,
+                )
+
+                if rightsizing is not None:
+                    return rightsizing
+
             return self._finish(
                 decision,
                 "skipped",
