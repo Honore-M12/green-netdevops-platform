@@ -1,15 +1,19 @@
 """Platform adapter safety and delegation tests."""
 
+import time
+from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
 
+from optimizer.actions.network import LINK_TOPOLOGY
 from optimizer.actions.platform import PlatformNodeOperations
 from optimizer.config import PROJECT_ROOT, load_rules
 from optimizer.decisions import Action, Decision
 from optimizer.guards import GuardResult
-from optimizer.models import ExternalServiceError
+from optimizer.models import ExternalServiceError, NetworkLink, NodeState, PodState, SafetyState
+from optimizer.transactions import PendingAction
 
 TARGET = "k3d-green-agent-2"
 
@@ -31,7 +35,7 @@ def operations():
     network = Mock()
     network.get_link.return_value = SimpleNamespace(status="up")
 
-    return PlatformNodeOperations(
+    adapter = PlatformNodeOperations(
         collector=Mock(),
         kubernetes=kubernetes,
         docker=docker,
@@ -42,6 +46,43 @@ def operations():
         stop_node=Mock(),
         start_node=Mock(),
     )
+    set_drained_state(adapter, "up")
+    adapter.journal.last_node_action.return_value = None
+    return adapter
+
+
+def set_drained_state(operations, link_status):
+    now = time.time()
+    nodes = tuple(
+        NodeState(name, True, name != TARGET, link_id in {"LINK-S0", "LINK-A0"}, True, True)
+        for link_id, (name, _, _) in LINK_TOPOLOGY.items()
+    )
+    links = tuple(
+        NetworkLink(link_id, name, router, interface, link_status if name == TARGET else "up")
+        for link_id, (name, router, interface) in LINK_TOPOLOGY.items()
+    )
+    state = SafetyState(
+        timestamp=now,
+        nodes=nodes,
+        pods=(),
+        links=links,
+        prometheus_ok=True,
+        metrics_valid=True,
+        oldest_metric_timestamp=now - 1,
+        kubernetes_ok=True,
+        docker_ok=True,
+        network_ok=True,
+        journal_ok=True,
+    )
+    operations.collector.collect.return_value = (state, 0.8)
+    operations.transactions.read.return_value = PendingAction(
+        Action.CONSOLIDATE.value,
+        TARGET,
+        now,
+        "link_disable_pending" if link_status == "up" else "docker_stop_pending",
+    )
+    operations.network.get_link.return_value.status = link_status
+    return state
 
 
 def test_link_mapping(operations):
@@ -112,7 +153,7 @@ def test_stop_requires_link_down(operations):
 
 
 def test_verified_stop(operations):
-    operations.network.get_link.return_value.status = "down"
+    set_drained_state(operations, "down")
 
     operations.docker.inspect_nodes.return_value[TARGET].running = False
 
@@ -122,7 +163,7 @@ def test_verified_stop(operations):
 
 
 def test_unconfirmed_stop(operations):
-    operations.network.get_link.return_value.status = "down"
+    set_drained_state(operations, "down")
 
     with pytest.raises(ExternalServiceError):
         operations.stop_node(TARGET)
@@ -209,7 +250,10 @@ def test_revalidation(
     allowed,
     expected,
 ):
-    operations.collector.collect.return_value = (Mock(), 0.8)
+    operations.collector.collect.return_value = (
+        SimpleNamespace(oldest_metric_timestamp=time.time() - 1),
+        0.8,
+    )
 
     monkeypatch.setattr(
         "optimizer.actions.platform.hydrate_safety_state",
@@ -255,7 +299,10 @@ def test_restoration_revalidation(
     allowed,
     expected,
 ):
-    operations.collector.collect.return_value = (Mock(), 2.4)
+    operations.collector.collect.return_value = (
+        SimpleNamespace(oldest_metric_timestamp=time.time() - 1),
+        2.4,
+    )
 
     monkeypatch.setattr(
         "optimizer.actions.platform.hydrate_safety_state",
@@ -277,3 +324,43 @@ def test_restoration_revalidation(
             operations.revalidate_restoration(TARGET)
 
     operations.collector.collect.assert_called_once()
+
+
+@pytest.mark.parametrize("fault", ["protected", "lost_node", "new_pod", "cpu_pressure"])
+def test_post_drain_change_blocks_stop(operations, fault):
+    state = set_drained_state(operations, "down")
+    used = 0.8
+    if fault == "protected":
+        state = replace(
+            state,
+            nodes=tuple(replace(n, protected=True) if n.name == TARGET else n for n in state.nodes),
+        )
+    elif fault == "lost_node":
+        state = replace(
+            state,
+            nodes=tuple(
+                replace(n, ready=False) if n.name == "k3d-green-agent-0" else n for n in state.nodes
+            ),
+        )
+    elif fault == "new_pod":
+        state = replace(
+            state, pods=(PodState("default", "critical", TARGET, "DaemonSet", 0.1, True),)
+        )
+    else:
+        used = 2.3
+
+    operations.collector.collect.return_value = (state, used)
+    with pytest.raises(ExternalServiceError):
+        operations.stop_node(TARGET)
+    operations._stop_node.assert_not_called()
+
+
+def test_stale_post_drain_metrics_block_link_disable(operations):
+    state = set_drained_state(operations, "up")
+    state = replace(state, oldest_metric_timestamp=state.timestamp - 61)
+    operations.collector.collect.return_value = (state, 0.8)
+
+    with pytest.raises(ExternalServiceError, match="stale"):
+        operations.disable_link(TARGET)
+
+    operations.network.disable.assert_not_called()

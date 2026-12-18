@@ -99,6 +99,7 @@ def detect(
     capacity = config.node_cpu_capacity
 
     current_utilization = snapshot.requested_cpu / (n * capacity)
+    actual_utilization = snapshot.used_cpu / (n * capacity)
 
     restoration = config.rules.restore_node
     consolidation = config.rules.consolidate_node
@@ -124,27 +125,22 @@ def detect(
 
         return Decision(Action.NONE, None, "no_restorable_node")
 
-    if current_utilization > restoration.utilization_above:
-        window = complete_window(
-            history,
-            snapshot.timestamp,
-            restoration.for_s,
-            n,
-        )
+    # Each signal must independently satisfy the whole restoration window.
+    # Actual usage also triggers restoration after requests have been rightsized.
+    threshold = restoration.utilization_above
+    if current_utilization > threshold or actual_utilization > threshold:
+        window = complete_window(history, snapshot.timestamp, restoration.for_s, n)
 
-        if (
-            restore_target
-            and window
-            and all(
-                point.requested_cpu / (n * capacity) > restoration.utilization_above
-                for point in window
-            )
-        ):
-            return Decision(
-                Action.RESTORE,
-                restore_target,
-                "sustained_high_cpu_requests",
-            )
+        if restore_target and window:
+            if current_utilization > threshold and all(
+                point.requested_cpu / (n * capacity) > threshold for point in window
+            ):
+                return Decision(Action.RESTORE, restore_target, "sustained_high_cpu_requests")
+
+            if actual_utilization > threshold and all(
+                point.used_cpu / (n * capacity) > threshold for point in window
+            ):
+                return Decision(Action.RESTORE, restore_target, "sustained_high_actual_cpu_usage")
 
         return Decision(
             Action.NONE,

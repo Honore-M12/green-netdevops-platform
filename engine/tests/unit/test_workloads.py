@@ -305,3 +305,37 @@ def test_dry_run_blocks_workload_patch(platform):
         operations.patch_and_verify(plan)
 
     operations.apps.patch_namespaced_deployment.assert_not_called()
+
+
+def test_statefulset_rightsizing_rollout(platform):
+    operations, workload, pods, report = platform
+
+    workload.spec.update_strategy = NS(type="RollingUpdate", rolling_update=NS(partition=0))
+    workload.status.current_revision = "web-revision-1"
+    workload.status.update_revision = "web-revision-1"
+    for pod in pods:
+        pod.metadata.owner_references = [
+            owner("StatefulSet", workload.metadata.name, workload.metadata.uid)
+        ]
+    operations.apps.list_namespaced_replica_set.return_value = NS(items=[])
+    operations.apps.read_namespaced_stateful_set.return_value = workload
+
+    plan, _ = operations.select(report, NOW, {})
+    assert plan is not None
+    assert plan.kind == "StatefulSet"
+    assert plan.new_request_m == 150
+
+    def apply_patch(*args, **kwargs):
+        workload.metadata.generation = 2
+        workload.status.observed_generation = 2
+        workload.status.current_revision = workload.status.update_revision = "web-revision-2"
+        workload.spec.template.spec.containers[0].resources.requests["cpu"] = "150m"
+        for pod in pods:
+            pod.spec.containers[0].resources.requests["cpu"] = "150m"
+        return workload
+
+    operations.apps.patch_namespaced_stateful_set.side_effect = apply_patch
+    operations.patch_and_verify(plan)
+    operations.apps.patch_namespaced_stateful_set.assert_called_once()
+    operations.apps.patch_namespaced_deployment.assert_not_called()
+    assert workload.spec.template.spec.containers[0].resources.limits["cpu"] == "1"

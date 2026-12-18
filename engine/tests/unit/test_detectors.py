@@ -193,3 +193,23 @@ def test_non_finite_metric(config):
     state = snapshot(requested=float("nan"))
 
     assert detect(state, history(state), config).action == Action.NONE
+
+
+@pytest.mark.parametrize(
+    ("used", "expected"),
+    [(1.50, Action.NONE), (1.51, Action.RESTORE), (1.95, Action.RESTORE)],
+)
+def test_actual_cpu_restoration(config, used, expected):
+    state = snapshot(n=2, requested=0.8, used=used)
+    decision = detect(state, history(state, duration=60), config)
+    assert decision.action == expected
+    if expected == Action.RESTORE:
+        assert decision.target == NODES[2]
+        assert decision.reason == "sustained_high_actual_cpu_usage"
+
+
+def test_actual_cpu_restoration_requires_continuous_duration(config):
+    state = snapshot(n=2, requested=0.8, used=1.95)
+    points = history(state, duration=60)
+    points[2] = replace(points[2], used_cpu=1.5, requested_cpu=1.8)
+    assert detect(state, points, config).action == Action.NONE

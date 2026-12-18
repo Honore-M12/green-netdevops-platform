@@ -1,10 +1,11 @@
 """Transactional workload CPU rightsizing."""
 
 import time
-from dataclasses import replace
+from dataclasses import asdict, replace
 
 from optimizer.actions.interfaces import ActionOutcome
 from optimizer.actions.network import LINK_TOPOLOGY
+from optimizer.collector import build_snapshot, require_fresh_metrics
 from optimizer.decisions import Action
 from optimizer.detectors import KNOWN_NODES, PROTECTED_NODES
 from optimizer.journal import JournalError
@@ -122,13 +123,22 @@ class RightsizingExecutor:
             )
 
         try:
-            state, _ = self.collector.collect(time.time())
+            state, used_cpu = self.collector.collect(time.time())
 
             state = hydrate_safety_state(
                 state,
                 self.journal,
                 self.transactions,
             )
+
+            snapshot = build_snapshot(state, used_cpu, self.config)
+            capacity = len(snapshot.ready_nodes) * self.config.node_cpu_capacity
+            if (
+                not capacity
+                or snapshot.cpu_unschedulable
+                or snapshot.used_cpu / capacity > self.config.rules.restore_node.utilization_above
+            ):
+                raise ExternalServiceError("Rightsizing blocked by CPU pressure")
 
             fresh, _ = self.propose(state)
 
@@ -142,6 +152,8 @@ class RightsizingExecutor:
             ):
                 raise ExternalServiceError("rightsizing_plan_changed")
 
+            require_fresh_metrics(state, self.config, time.time())
+
         except (ExternalServiceError, JournalError) as exc:
             return ActionOutcome(
                 "skipped",
@@ -154,6 +166,7 @@ class RightsizingExecutor:
                 Action.RIGHTSIZE,
                 fresh.target,
                 time.time(),
+                intent=asdict(fresh),
             )
 
         except JournalError as exc:
@@ -168,6 +181,12 @@ class RightsizingExecutor:
 
         try:
             self.transactions.advance("request_patch_pending")
+
+            try:
+                require_fresh_metrics(state, self.config, time.time())
+            except ExternalServiceError as exc:
+                self.transactions.advance("rollback_verified")
+                return ActionOutcome("failed", f"rightsizing_not_started: {exc}", ())
 
             self.workloads.patch_and_verify(fresh)
 

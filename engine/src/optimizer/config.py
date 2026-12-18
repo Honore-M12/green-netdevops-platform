@@ -39,9 +39,9 @@ class GuardsConfig(StrictModel):
     protected_namespaces: list[str]
     protected_pod_label: Literal["green/critical=true"]
     stoppable_nodes: list[str]
-    action_cooldown_s: int = Field(gt=0)
+    action_cooldown_s: int = Field(ge=120)
     drain_timeout_s: int = Field(gt=0)
-    stale_metric_s: int = Field(gt=0)
+    stale_metric_s: int = Field(gt=0, le=60)
 
     @field_validator("protected_namespaces")
     @classmethod
@@ -72,19 +72,19 @@ class GuardsConfig(StrictModel):
 
 class ConsolidationConfig(StrictModel):
     projected_utilization_below: float = Field(gt=0, lt=1)
-    for_s: int = Field(gt=0)
+    for_s: Literal[120]
 
 
 class RestorationConfig(StrictModel):
     utilization_above: float = Field(gt=0, le=1)
-    for_s: int = Field(gt=0)
+    for_s: Literal[60]
 
 
 class RightsizingConfig(StrictModel):
     usage_to_request_ratio_below: float = Field(gt=0, lt=1)
-    for_s: int = Field(gt=0)
+    for_s: Literal[300]
     new_request: Literal["p95 sur 10 min x 1.5, minimum 50m"]
-    cooldown_s: int = Field(gt=0)
+    cooldown_s: int = Field(ge=600)
 
 
 class RulesConfig(StrictModel):
@@ -100,11 +100,14 @@ class RulesConfig(StrictModel):
         if lower >= upper:
             raise ValueError("Consolidation threshold must be below restoration threshold")
 
+        if (lower, upper, self.rightsize_pod.usage_to_request_ratio_below) != (0.60, 0.75, 0.30):
+            raise ValueError("Optimization thresholds must match the approved rules")
+
         return self
 
 
 class EngineConfig(StrictModel):
-    loop_interval_s: int = Field(gt=0)
+    loop_interval_s: Literal[30]
     dry_run: bool
     node_cpu_capacity: Literal[1]
     guards: GuardsConfig

@@ -5,11 +5,20 @@ import logging
 import signal
 import threading
 import time
+from importlib import import_module
 from uuid import uuid4
 
+from kubernetes import client
+
+from optimizer.actions.consolidation import ConsolidationExecutor
 from optimizer.actions.docker_state import DockerStateClient
 from optimizer.actions.kubernetes import KubernetesClient
+from optimizer.actions.kubernetes_mutations import KubernetesMutations
 from optimizer.actions.network import NetworkClient
+from optimizer.actions.platform import PlatformNodeOperations
+from optimizer.actions.restoration import RestorationExecutor
+from optimizer.actions.rightsizing import RightsizingExecutor
+from optimizer.actions.workloads import WorkloadOperations
 from optimizer.collector import PlatformCollector
 from optimizer.config import ConfigurationError, load_config
 from optimizer.journal import DecisionJournal, JournalError
@@ -22,33 +31,114 @@ from optimizer.transactions import TransactionStore
 LOGGER = logging.getLogger(__name__)
 
 
-def build_runtime(config, settings, metrics):
+def load_node_callbacks():
+    """Resolve R1's driver only when live actions are explicitly enabled."""
+
+    try:
+        driver = import_module("optimizer.actions.nodes")
+        stop_node = driver.stop_node
+        start_node = driver.start_node
+    except (ImportError, AttributeError) as exc:
+        raise ExternalServiceError(
+            "Live mode requires R1's optimizer.actions.nodes with stop_node and start_node"
+        ) from exc
+
+    if not callable(stop_node) or not callable(start_node):
+        raise ExternalServiceError("R1 node driver callbacks must be callable")
+
+    return stop_node, start_node
+
+
+def build_runtime(config, settings, metrics, *, transactions=None):
+    """Assemble the engine without performing a platform mutation."""
+
+    # Fail before opening any external clients when R1's driver is missing.
+    node_callbacks = None if config.dry_run else load_node_callbacks()
+
     prometheus = PrometheusClient(str(settings.prometheus_url))
-
     kubernetes = KubernetesClient(settings.kubeconfig)
-
     docker = DockerStateClient()
-
     network = NetworkClient(
         str(settings.network_api_url),
         dry_run=config.dry_run,
     )
 
-    collector = PlatformCollector(
-        prometheus,
-        kubernetes,
-        docker,
-        network,
+    collector = PlatformCollector(prometheus, kubernetes, docker, network, config)
+
+    journal = DecisionJournal(settings.decision_log)
+    if transactions is None:
+        transactions = TransactionStore(settings.decision_log.parent)
+
+    # Read-only workload discovery is required even in dry-run. The executor
+    # and the runtime both prevent CPU request changes when dry-run is active.
+    workloads = WorkloadOperations(
+        kubernetes.api,
+        client.AppsV1Api(kubernetes.api_client),
+        client.AutoscalingV2Api(kubernetes.api_client),
         config,
     )
+    rightsizing = RightsizingExecutor(
+        collector=collector,
+        workloads=workloads,
+        journal=journal,
+        transactions=transactions,
+        config=config,
+    )
+
+    consolidation = None
+    restoration = None
+    recovery = None
+
+    if node_callbacks is not None:
+        stop_node, start_node = node_callbacks
+
+        mutations = KubernetesMutations(
+            kubernetes.api,
+            config,
+            dry_run=config.dry_run,
+        )
+        operations = PlatformNodeOperations(
+            collector=collector,
+            kubernetes=mutations,
+            docker=docker,
+            network=network,
+            journal=journal,
+            transactions=transactions,
+            config=config,
+            stop_node=stop_node,
+            start_node=start_node,
+        )
+
+        consolidation = ConsolidationExecutor(operations, transactions, dry_run=config.dry_run)
+        restoration = RestorationExecutor(
+            operations,
+            transactions,
+            revalidate=operations.revalidate_restoration,
+            dry_run=config.dry_run,
+            ready_timeout=config.guards.drain_timeout_s,
+        )
+        recovery = RestorationExecutor(
+            operations,
+            transactions,
+            revalidate=operations.revalidate_recovery,
+            dry_run=config.dry_run,
+            ready_timeout=config.guards.drain_timeout_s,
+        )
+        LOGGER.info("Live node executors connected; platform state still requires validation")
+    else:
+        LOGGER.info("Dry-run: node mutation driver is not loaded")
 
     return OptimizerRuntime(
         collector=collector,
         config=config,
-        journal=DecisionJournal(settings.decision_log),
-        transactions=TransactionStore(settings.decision_log.parent),
+        journal=journal,
+        transactions=transactions,
         metrics=metrics,
         run_id=settings.run_id.strip() or f"engine-{uuid4().hex}",
+        consolidation_executor=consolidation,
+        restoration_executor=restoration,
+        recovery_executor=recovery,
+        rightsizing_executor=rightsizing,
     )
 
 
@@ -138,7 +228,7 @@ def main() -> int:
         transactions = TransactionStore(settings.decision_log.parent)
 
         with transactions.exclusive():
-            runtime = build_runtime(config, settings, metrics)
+            runtime = build_runtime(config, settings, metrics, transactions=transactions)
 
             server, server_thread = metrics.serve(port=8000)
 

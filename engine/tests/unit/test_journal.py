@@ -174,3 +174,18 @@ def test_corrupted_transaction(tmp_path):
 
     with pytest.raises(JournalError):
         store.read()
+
+
+def test_invalid_utf8_transaction(tmp_path):
+    store = TransactionStore(tmp_path)
+    store.path.write_bytes(b"\xff")
+    with pytest.raises(JournalError):
+        store.read()
+
+
+def test_transaction_preserves_rightsizing_intent(tmp_path):
+    store = TransactionStore(tmp_path)
+    intent = {"current_request_m": 500, "new_request_m": 150}
+    store.begin(Action.RIGHTSIZE, "default/deployment/web", NOW, intent=intent)
+    store.advance("request_patch_pending")
+    assert TransactionStore(tmp_path).read().intent == intent

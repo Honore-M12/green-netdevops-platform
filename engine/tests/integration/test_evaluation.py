@@ -973,6 +973,7 @@ def test_rightsizing_failed_patch_preserves_transaction(runtime_factory, monkeyp
         "propose",
         lambda state: (plan, {}),
     )
+    monkeypatch.setattr("optimizer.actions.rightsizing.time.time", lambda: NOW)
 
     with runtime.transactions.exclusive():
         result = executor.execute(plan)
@@ -985,3 +986,116 @@ def test_rightsizing_failed_patch_preserves_transaction(runtime_factory, monkeyp
     assert pending.action == Action.RIGHTSIZE.value
     assert pending.target == plan.target
     assert pending.step == "recovery_required"
+
+
+def test_runtime_resolves_recorded_rightsize_transaction(runtime_factory):
+    from optimizer.journal import make_entry
+    from optimizer.runtime import transaction_identity
+
+    runtime = runtime_factory(dry_run=False)
+    target = "default/deployment/web"
+    runtime.transactions.begin(Action.RIGHTSIZE, target, NOW - 10)
+    runtime.transactions.advance("final_state_verified")
+    pending = runtime.transactions.read()
+
+    runtime.journal.append(
+        make_entry(
+            run_id="previous",
+            action=Action.RIGHTSIZE,
+            target=target,
+            observed={"transaction": transaction_identity(pending)},
+            dry_run=False,
+            result="success",
+            detail="completed",
+            timestamp=NOW - 5,
+        )
+    )
+
+    result = runtime.cycle(NOW)
+    assert result.detail == "recorded_transaction_resolved"
+    assert runtime.transactions.read() is None
+    assert sum(entry.result == "success" for entry in runtime.journal.read()) == 1
+
+
+def test_rightsizing_fallback_on_candidate_guard(runtime_factory, state):
+    from unittest.mock import Mock
+
+    pods = (replace(state.pods[0], critical=True),)
+    runtime = runtime_factory(platform_state=replace(state, pods=pods))
+    plan = Mock()
+    plan.target = "default/deployment/api"
+    plan.observed.return_value = {"old_request_m": 500, "new_request_m": 150}
+    runtime.rightsizing_executor = Mock()
+    runtime.rightsizing_executor.propose.return_value = (plan, {})
+
+    result = runtime.cycle(NOW)
+    assert result.decision.action == Action.RIGHTSIZE
+    assert result.result == "skipped"
+    assert runtime.journal.read()[-1].observed["blocked_node_action"]["reason"] == (
+        "critical_pod_on_candidate"
+    )
+    runtime.rightsizing_executor.execute.assert_not_called()
+
+
+def test_rightsizing_not_attempted_on_actual_cpu_saturation(runtime_factory):
+    from unittest.mock import Mock
+
+    runtime = runtime_factory()
+    original_collect = runtime.collector.collect
+    runtime.collector.collect = lambda now: (original_collect(now)[0], 3.5)
+    runtime.rightsizing_executor = Mock()
+
+    result = runtime.cycle(NOW)
+
+    assert result.decision.action == Action.NONE
+    runtime.rightsizing_executor.propose.assert_not_called()
+
+
+def test_runtime_journal_contains_capacity_evidence(runtime_factory):
+    runtime = runtime_factory()
+    runtime.cycle(NOW)
+    observed = runtime.journal.read()[-1].observed
+    assert observed["requested_cpu"] == 1.0
+    assert observed["projected_request_utilization"] == pytest.approx(1 / 3)
+    assert observed["projected_actual_utilization"] == pytest.approx(0.8 / 3)
+
+
+def test_metric_freshness_expires_after_collection(config, state):
+    from optimizer.collector import require_fresh_metrics
+
+    state = replace(state, oldest_metric_timestamp=NOW - 59)
+    require_fresh_metrics(state, config, NOW)
+    with pytest.raises(InvalidMetricError, match="expired"):
+        require_fresh_metrics(state, config, NOW + 2)
+
+
+def test_actual_cpu_restoration_uses_sixty_second_history(config, state):
+    nodes = tuple(
+        replace(n, ready=False, schedulable=False, container_running=False)
+        if not n.protected
+        else n
+        for n in state.nodes
+    )
+    links = tuple(
+        replace(link, status="down") if link.link_id in {"LINK-A1", "LINK-A2"} else link
+        for link in state.links
+    )
+    pods = (replace(state.pods[0], node="k3d-green-agent-0", cpu_request=0.8),)
+    state = replace(state, nodes=nodes, links=links, pods=pods)
+
+    class SaturatedPrometheus(HistoricalPrometheus):
+        def history(self, metric, start, end, step, **kwargs):
+            series = super().history(metric, start, end, step, **kwargs)
+            if metric == "green_node_cpu_utilization":
+                assert end - start == 60
+                return [
+                    replace(item, samples=tuple(replace(s, value=0.95) for s in item.samples))
+                    for item in series
+                ]
+            return series
+
+    result = evaluate_state(SaturatedPrometheus(state), state, 1.9, config)
+    assert result.decision.action == Action.RESTORE
+    assert result.decision.target == "k3d-green-agent-1"
+    assert result.decision.reason == "sustained_high_actual_cpu_usage"
+    assert result.guard.allowed

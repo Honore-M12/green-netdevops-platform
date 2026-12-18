@@ -350,3 +350,21 @@ def test_missing_drain_snapshot(platform):
     operations, _, _ = platform
 
     assert not operations.verify_evacuated_workloads(TARGET)
+
+
+def test_critical_daemonset_appearing_after_drain_blocks_verification(platform):
+    operations, api, _ = platform
+    operations.drain(TARGET)
+    api.list_pod_for_all_namespaces.return_value = client.V1PodList(
+        items=[make_pod("critical-agent", kind="DaemonSet", critical=True)]
+    )
+    assert not operations.verify_evacuated_workloads(TARGET)
+
+
+def test_protection_label_added_after_drain_blocks_verification(platform):
+    operations, _, node = platform
+    operations.drain(TARGET)
+    node.metadata.labels["green/protected"] = "true"
+
+    with pytest.raises(ExternalServiceError, match="Protected node"):
+        operations.verify_evacuated_workloads(TARGET)

@@ -1,8 +1,10 @@
 """Optimizer decision cycle and transactional execution."""
 
 import logging
+import time
 from dataclasses import dataclass
 
+from optimizer.collector import require_fresh_metrics
 from optimizer.decisions import Action, Decision
 from optimizer.evaluation import evaluate_state
 from optimizer.journal import JournalError, make_entry
@@ -251,10 +253,41 @@ class OptimizerRuntime:
 
         if pending is not None:
             if pending.action == Action.RIGHTSIZE.value:
-                return self._skip(
-                    "unfinished_rightsize_transaction",
-                    observed,
-                )
+                identity = transaction_identity(pending)
+                details = {
+                    **observed,
+                    "transaction": identity,
+                    "intent": pending.intent,
+                    "transaction_step": pending.step,
+                }
+
+                # No replay. Only remove a terminal marker after verifying that
+                # the successful action was already durably journaled.
+                if not self.config.dry_run and pending.step == "final_state_verified":
+                    try:
+                        recorded = any(
+                            not entry.dry_run
+                            and entry.action == Action.RIGHTSIZE.value
+                            and entry.result == "success"
+                            and entry.target == pending.target
+                            and entry.observed.get("transaction") == identity
+                            for entry in self.journal.read()
+                        )
+                    except JournalError:
+                        return self._skip("journal_unavailable", details)
+
+                    if recorded:
+                        self._clear_transaction()
+                        return self._skip(
+                            (
+                                "transaction_cleanup_failed"
+                                if self.halted
+                                else "recorded_transaction_resolved"
+                            ),
+                            details,
+                        )
+
+                return self._skip("unfinished_rightsize_transaction", details)
 
             if pending.target not in self.config.guards.stoppable_nodes:
                 return self._skip(
@@ -318,12 +351,13 @@ class OptimizerRuntime:
             },
         )
 
-    def _evaluate_rightsizing(self, state, observed):
+    def _evaluate_rightsizing(self, state, observed, now, started):
         if self.rightsizing_executor is None:
             return None
 
         try:
             plan, rejected = self.rightsizing_executor.propose(state)
+            require_fresh_metrics(state, self.config, now + time.monotonic() - started)
 
         except (ExternalServiceError, JournalError) as exc:
             return self._skip(
@@ -364,6 +398,7 @@ class OptimizerRuntime:
         )
 
     def cycle(self, now: float) -> CycleResult:
+        started = time.monotonic()
         if self.halted:
             return self._skip("engine_halted_reconciliation_required")
 
@@ -410,13 +445,54 @@ class OptimizerRuntime:
         )
 
         decision = evaluation.decision
+        snapshot = evaluation.snapshot
+
+        if snapshot is not None:
+            active = len(snapshot.ready_nodes)
+            capacity = active * self.config.node_cpu_capacity
+            observed.update(
+                requested_cpu=snapshot.requested_cpu,
+                ready_nodes=sorted(snapshot.ready_nodes),
+                stopped_nodes=sorted(snapshot.stopped_nodes),
+                cpu_unschedulable=snapshot.cpu_unschedulable,
+                current_request_utilization=snapshot.requested_cpu / capacity if capacity else None,
+                current_actual_utilization=snapshot.used_cpu / capacity if capacity else None,
+                projected_request_utilization=(
+                    snapshot.requested_cpu / ((active - 1) * self.config.node_cpu_capacity)
+                    if active > 1
+                    else None
+                ),
+                projected_actual_utilization=(
+                    snapshot.used_cpu / ((active - 1) * self.config.node_cpu_capacity)
+                    if active > 1
+                    else None
+                ),
+                consolidation_threshold=(
+                    self.config.rules.consolidate_node.projected_utilization_below
+                ),
+                restoration_threshold=self.config.rules.restore_node.utilization_above,
+                metric_timestamp=state.oldest_metric_timestamp,
+            )
+
+        try:
+            require_fresh_metrics(state, self.config, now + time.monotonic() - started)
+        except ExternalServiceError as exc:
+            return self._skip(f"invalid_observations: {exc}", observed)
+
+        # Do not restart workloads to reduce requests while CPU is saturated,
+        # while a pod is CPU-unschedulable, or when the observations are invalid.
+        rightsizing_available = (
+            snapshot is not None
+            and bool(snapshot.ready_nodes)
+            and not snapshot.cpu_unschedulable
+            and snapshot.used_cpu / (len(snapshot.ready_nodes) * self.config.node_cpu_capacity)
+            <= self.config.rules.restore_node.utilization_above
+            and not decision.reason.startswith(("invalid_", "collection_failed"))
+        )
 
         if not decision.actionable:
-            if not decision.reason.startswith(("invalid_", "collection_failed")):
-                rightsizing = self._evaluate_rightsizing(
-                    state,
-                    observed,
-                )
+            if rightsizing_available:
+                rightsizing = self._evaluate_rightsizing(state, observed, now, started)
 
                 if rightsizing is not None:
                     return rightsizing
@@ -433,12 +509,29 @@ class OptimizerRuntime:
                 evaluation.guard.reason if evaluation.guard is not None else "missing_guard_result"
             )
 
-            return self._finish(
-                decision,
-                "skipped",
-                reason,
-                observed,
-            )
+            # These blockers affect the node action rather than the entire
+            # platform. Rightsizing still performs its own full validation.
+            if (
+                rightsizing_available
+                and decision.action == Action.CONSOLIDATE
+                and reason
+                in {
+                    "protected_node",
+                    "critical_pod_on_candidate",
+                    "protected_pod_on_candidate",
+                    "node_action_cooldown",
+                }
+            ):
+                observed["blocked_node_action"] = {
+                    "action": decision.action.value,
+                    "target": decision.target,
+                    "reason": reason,
+                }
+                rightsizing = self._evaluate_rightsizing(state, observed, now, started)
+                if rightsizing is not None:
+                    return rightsizing
+
+            return self._finish(decision, "skipped", reason, observed)
 
         if self.config.dry_run:
             return self._finish(

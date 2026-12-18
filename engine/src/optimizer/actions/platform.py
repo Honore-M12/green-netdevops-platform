@@ -1,11 +1,14 @@
 """Platform adapter for verified node operations."""
 
 import time
+from dataclasses import replace
 
 from optimizer.actions.network import LINK_TOPOLOGY
+from optimizer.collector import build_snapshot, require_fresh_metrics
 from optimizer.config import ALLOWED_STOPPABLE_NODES
-from optimizer.decisions import Action
+from optimizer.decisions import Action, Decision
 from optimizer.evaluation import evaluate_state
+from optimizer.guards import evaluate_guards
 from optimizer.journal import JournalError
 from optimizer.models import ExternalServiceError
 from optimizer.safety import hydrate_safety_state
@@ -77,6 +80,8 @@ class PlatformNodeOperations:
 
             raise ExternalServiceError(f"Consolidation guard rejected: {reason}")
 
+        require_fresh_metrics(state, self.config, time.time())
+
     def cordon(self, node):
         self._authorize_mutation(node)
         self.kubernetes.cordon(node)
@@ -94,8 +99,58 @@ class PlatformNodeOperations:
 
         return self.kubernetes.verify_evacuated_workloads(node)
 
+    def _revalidate_drained_node(self, node, link_status):
+        """Check live state again before an irreversible consolidation step."""
+        pending = self.transactions.read()
+        expected_step = "link_disable_pending" if link_status == "up" else "docker_stop_pending"
+        if (
+            pending is None
+            or pending.action != Action.CONSOLIDATE.value
+            or pending.target != node
+            or pending.step != expected_step
+        ):
+            raise ExternalServiceError("No matching consolidation transaction")
+
+        # Replacement pods may not have appeared in Prometheus yet.
+        deadline = time.monotonic() + min(30, self.config.guards.drain_timeout_s)
+        while True:
+            try:
+                state, used_cpu = self.collector.collect(time.time())
+                break
+            except ExternalServiceError:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise
+                time.sleep(min(2, remaining))
+
+        state = hydrate_safety_state(state, self.journal, self.transactions)
+        guard = evaluate_guards(
+            Decision(Action.CONSOLIDATE, node, "post_drain_revalidation"),
+            replace(state, action_in_progress=False),
+            self.config,
+            consolidation_link_status=link_status,
+        )
+        if not guard.allowed:
+            raise ExternalServiceError(f"Post-drain guard rejected: {guard.reason}")
+
+        snapshot = build_snapshot(state, used_cpu, self.config)
+        remaining_capacity = (len(snapshot.ready_nodes) - 1) * self.config.node_cpu_capacity
+        if (
+            snapshot.cpu_unschedulable
+            or snapshot.requested_cpu / remaining_capacity
+            >= self.config.rules.consolidate_node.projected_utilization_below
+            or snapshot.used_cpu / remaining_capacity > 0.75
+        ):
+            raise ExternalServiceError("Capacity changed during drain")
+
+        if not self.verify_evacuated_workloads(node):
+            raise ExternalServiceError("Workload evacuation no longer confirmed")
+
+        require_fresh_metrics(state, self.config, time.time())
+
     def disable_link(self, node):
         self._authorize_mutation(node)
+        self._revalidate_drained_node(node, "up")
         self.network.disable(NODE_LINKS[node])
 
     def enable_link(self, node):
@@ -132,6 +187,8 @@ class PlatformNodeOperations:
 
         if self.link_status(node) != "down":
             raise ExternalServiceError("Cannot stop node before link is down")
+
+        self._revalidate_drained_node(node, "down")
 
         try:
             result = self._stop_node(node)
@@ -209,6 +266,8 @@ class PlatformNodeOperations:
             )
 
             raise ExternalServiceError(f"Restoration guard rejected: {reason}")
+
+        require_fresh_metrics(state, self.config, time.time())
 
     def revalidate_recovery(self, node):
         """Validate a security recovery independently of Prometheus."""

@@ -24,6 +24,8 @@ def evaluate_guards(
     decision: Decision,
     state: SafetyState,
     config: EngineConfig,
+    *,
+    consolidation_link_status: str | None = None,
 ) -> GuardResult:
     """Reject uncertain or unsafe node operations."""
 
@@ -32,6 +34,13 @@ def evaluate_guards(
         Action.RESTORE,
     ):
         return reject("unsupported_node_action")
+
+    # During a verified consolidation the candidate is already cordoned.
+    after_drain = consolidation_link_status is not None
+    if after_drain and (
+        decision.action != Action.CONSOLIDATE or consolidation_link_status not in {"up", "down"}
+    ):
+        return reject("invalid_consolidation_phase")
 
     target = decision.target
     guards = config.guards
@@ -93,7 +102,7 @@ def evaluate_guards(
         if item.ready != item.container_running:
             return reject("inconsistent_node_state")
 
-        if item.ready and not item.schedulable:
+        if item.ready and not item.schedulable and not (after_drain and item.name == target):
             return reject("unexpected_cordoned_node")
 
     if not all(nodes[name].ready for name in PROTECTED_NODES):
@@ -115,6 +124,8 @@ def evaluate_guards(
             return reject("inconsistent_link_topology")
 
         expected = "up" if nodes[link.node].container_running else "down"
+        if after_drain and link.node == target:
+            expected = consolidation_link_status
 
         if link.status != expected:
             return reject("inconsistent_node_link_state")
@@ -132,7 +143,7 @@ def evaluate_guards(
         if not state.journal_ok:
             return reject("journal_unavailable")
 
-        if not node.ready or not node.schedulable:
+        if not node.ready or node.schedulable == after_drain:
             return reject("candidate_not_available")
 
         active = sum(n.ready for n in nodes.values())
@@ -153,6 +164,9 @@ def evaluate_guards(
 
             if pod.namespace in guards.protected_namespaces:
                 return reject("protected_pod_on_candidate")
+
+            if after_drain:
+                return reject("application_pod_on_drained_node")
 
     elif decision.action == Action.RESTORE:
         if node.container_running:

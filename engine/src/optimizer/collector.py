@@ -1,6 +1,7 @@
 """Normalize observed platform state for the decision engine."""
 
 import math
+import time
 from dataclasses import replace
 
 from optimizer.config import EngineConfig
@@ -87,6 +88,16 @@ def build_snapshot(
     )
 
 
+def require_fresh_metrics(state: SafetyState, config: EngineConfig, now: float) -> None:
+    """Reject observations that expired while collecting or deciding."""
+    stamp = state.oldest_metric_timestamp
+    if stamp is None or not math.isfinite(stamp) or not math.isfinite(now):
+        raise InvalidMetricError("Missing metric timestamp")
+
+    if not 0 <= now - stamp <= config.guards.stale_metric_s:
+        raise InvalidMetricError("Metrics expired before action")
+
+
 class PlatformCollector:
     """Collect and cross-check current platform observations."""
 
@@ -154,6 +165,8 @@ class PlatformCollector:
         )
 
     def collect(self, now: float) -> tuple[SafetyState, float]:
+        started = time.monotonic()
+        reference_time = now
         state = self.collect_inventory(now)
         now = state.timestamp
         nodes = state.nodes
@@ -264,5 +277,7 @@ class PlatformCollector:
             metrics_valid=True,
             oldest_metric_timestamp=oldest,
         )
+
+        require_fresh_metrics(state, self.config, reference_time + time.monotonic() - started)
 
         return state, used_cpu

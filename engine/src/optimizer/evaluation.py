@@ -7,13 +7,14 @@ from optimizer.decisions import Action, Decision
 from optimizer.detectors import detect
 from optimizer.guards import GuardResult, evaluate_guards
 from optimizer.history import reconstruct_history
-from optimizer.models import ExternalServiceError, SafetyState
+from optimizer.models import ClusterSnapshot, ExternalServiceError, SafetyState
 
 
 @dataclass(frozen=True, slots=True)
 class Evaluation:
     decision: Decision
     guard: GuardResult | None
+    snapshot: ClusterSnapshot | None = None
 
 
 def evaluate_state(
@@ -37,7 +38,9 @@ def evaluate_state(
 
             current = snapshot.requested_cpu / (active * config.node_cpu_capacity)
 
-            if current > config.rules.restore_node.utilization_above:
+            actual = snapshot.used_cpu / (active * config.node_cpu_capacity)
+
+            if max(current, actual) > config.rules.restore_node.utilization_above:
                 duration = config.rules.restore_node.for_s
 
             elif active > config.guards.min_active_nodes:
@@ -67,11 +70,11 @@ def evaluate_state(
         )
 
     if not decision.actionable:
-        return Evaluation(decision, None)
+        return Evaluation(decision, None, snapshot)
 
     guard = evaluate_guards(decision, state, config)
 
-    return Evaluation(decision, guard)
+    return Evaluation(decision, guard, snapshot)
 
 
 def evaluate_platform(

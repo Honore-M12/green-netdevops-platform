@@ -128,3 +128,23 @@ def test_invalid_runtime_url(monkeypatch):
 
     with pytest.raises(ConfigurationError):
         load_config()
+
+
+@pytest.mark.parametrize(
+    ("section", "field", "value"),
+    [
+        ("guards", "action_cooldown_s", 119),
+        ("guards", "stale_metric_s", 61),
+        ("consolidate_node", "for_s", 1),
+        ("consolidate_node", "projected_utilization_below", 0.70),
+        ("restore_node", "for_s", 15),
+        ("rightsize_pod", "cooldown_s", 599),
+    ],
+)
+def test_contract_rules_cannot_be_weakened(tmp_path, rules_data, section, field, value):
+    target = rules_data["guards"] if section == "guards" else rules_data["rules"][section]
+    target[field] = value
+    path = tmp_path / "rules.yaml"
+    path.write_text(yaml.safe_dump(rules_data))
+    with pytest.raises(ConfigurationError):
+        load_rules(path)

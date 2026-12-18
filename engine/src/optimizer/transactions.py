@@ -2,9 +2,10 @@
 
 import fcntl
 import json
+import math
 import os
 from contextlib import contextmanager
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 from optimizer.decisions import Action
@@ -17,6 +18,7 @@ class PendingAction:
     target: str
     started_at: float
     step: str
+    intent: dict | None = None
 
 
 class TransactionStore:
@@ -61,12 +63,10 @@ class TransactionStore:
             payload = self.path.read_text(encoding="utf-8")
         except FileNotFoundError:
             return None
-        except OSError as exc:
+        except (OSError, UnicodeError) as exc:
             raise JournalError(f"Transaction read failed: {exc}") from exc
 
         try:
-            import math
-
             pending = PendingAction(**json.loads(payload))
 
             if pending.action not in {
@@ -81,13 +81,16 @@ class TransactionStore:
                 or not pending.target.strip()
                 or not isinstance(pending.step, str)
                 or not pending.step.strip()
+                or type(pending.started_at) not in (int, float)
                 or not math.isfinite(pending.started_at)
+                or (pending.intent is not None and not isinstance(pending.intent, dict))
             ):
                 raise ValueError("Invalid transaction")
 
+            json.dumps(asdict(pending), allow_nan=False)
             return pending
 
-        except (ValueError, TypeError) as exc:
+        except (ValueError, TypeError, OverflowError) as exc:
             raise JournalError(f"Invalid transaction: {exc}") from exc
 
     def _write(self, pending: PendingAction):
@@ -107,7 +110,7 @@ class TransactionStore:
             os.replace(temporary, self.path)
             self._sync_directory()
 
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, TypeError) as exc:
             raise JournalError(f"Transaction write failed: {exc}") from exc
 
     def begin(
@@ -115,6 +118,8 @@ class TransactionStore:
         action: Action,
         target: str,
         now: float,
+        *,
+        intent: dict | None = None,
     ):
         if self.read() is not None:
             raise JournalError("An unfinished action already exists")
@@ -125,6 +130,7 @@ class TransactionStore:
                 target=target,
                 started_at=now,
                 step="started",
+                intent=intent,
             )
         )
 
@@ -134,14 +140,7 @@ class TransactionStore:
         if pending is None:
             raise JournalError("No active transaction")
 
-        self._write(
-            PendingAction(
-                action=pending.action,
-                target=pending.target,
-                started_at=pending.started_at,
-                step=step,
-            )
-        )
+        self._write(replace(pending, step=step))
 
     def clear(self):
         try:

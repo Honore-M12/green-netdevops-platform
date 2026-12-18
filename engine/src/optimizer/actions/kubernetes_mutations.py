@@ -248,7 +248,9 @@ class KubernetesMutations:
             return False
 
         for pod in pods:
-            if pod.spec.node_name == node and not terminal(pod) and not self._daemonset(pod):
+            if pod.spec.node_name != node or terminal(pod):
+                continue
+            if self._protected(pod) or not self._daemonset(pod):
                 return False
 
         ready_nodes = {
@@ -310,4 +312,7 @@ class KubernetesMutations:
         if not self.is_cordoned(node):
             return False
 
-        return self._evacuation_confirmed(node, snapshot, self._pods())
+        confirmed = self._evacuation_confirmed(node, snapshot, self._pods())
+        # The node may have acquired a protection label during the drain.
+        self._authorize(node)
+        return confirmed
