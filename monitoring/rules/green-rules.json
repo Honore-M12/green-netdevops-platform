@@ -1,0 +1,79 @@
+{
+  "groups": [
+    {
+      "name": "green-netdevops",
+      "interval": "15s",
+      "rules": [
+        {
+          "record": "green_node_active",
+          "expr": "max by (node) (\n  kube_node_status_condition{job=\"green-ksm\",condition=\"Ready\",status=\"true\",node!=\"\"}\n  and on(job) (up{job=\"green-ksm\"} == 1)\n)"
+        },
+        {
+          "record": "green_pod_scheduled_nonterminal",
+          "expr": "max by (namespace,pod,node) (\n  kube_pod_info{job=\"green-ksm\",node!=\"\"}\n  and on(namespace,pod,uid)\n    (kube_pod_status_phase{job=\"green-ksm\",phase=~\"Pending|Running|Unknown\"} == 1)\n  and on(job) (up{job=\"green-ksm\"} == 1)\n)"
+        },
+        {
+          "record": "green_node_cpu_utilization",
+          "expr": "clamp_max(\n  sum by (node) (\n    (rate(container_cpu_usage_seconds_total{job=\"green-cadvisor\",node!=\"\",container!=\"\",container!=\"POD\",pod!=\"\"}[2m])\n     and container_cpu_usage_seconds_total{job=\"green-cadvisor\",node!=\"\",container!=\"\",container!=\"POD\",pod!=\"\"})\n    and on(node) (up{job=\"green-cadvisor\"} == 1)\n  ), 1\n)"
+        },
+        {
+          "record": "green_pod_cpu_usage_cores",
+          "expr": "sum by (namespace,pod,node) (\n  (rate(container_cpu_usage_seconds_total{job=\"green-cadvisor\",node!=\"\",namespace!=\"\",pod!=\"\",container!=\"\",container!=\"POD\"}[2m])\n   and container_cpu_usage_seconds_total{job=\"green-cadvisor\",node!=\"\",namespace!=\"\",pod!=\"\",container!=\"\",container!=\"POD\"})\n  and on(node) (up{job=\"green-cadvisor\"} == 1)\n)\nand on(namespace,pod,node) green_pod_scheduled_nonterminal"
+        },
+        {
+          "record": "green_pod_cpu_request_cores",
+          "expr": "sum by (namespace,pod,node) (\n  kube_pod_container_resource_requests{job=\"green-ksm\",resource=\"cpu\",unit=\"core\",node!=\"\"}\n  and on(job) (up{job=\"green-ksm\"} == 1)\n)\nand on(namespace,pod,node) green_pod_scheduled_nonterminal"
+        },
+        {
+          "record": "green_node_power_watts",
+          "expr": "((50 + 100 * green_node_cpu_utilization) * on(node) green_node_active)\nor on(node) (green_node_active == 0)"
+        },
+        {
+          "record": "green_pod_power_watts",
+          "expr": "100 * sum by(namespace,pod) (green_pod_cpu_usage_cores)"
+        },
+        {
+          "record": "green_network_power_watts",
+          "expr": "(2 * sum(network_interface_status{job=\"green-network\",link_id=~\"LINK-S0|LINK-A0|LINK-A1|LINK-A2\"}))\nand (count(network_interface_status{job=\"green-network\",link_id=~\"LINK-S0|LINK-A0|LINK-A1|LINK-A2\"}) == 4)\nand (count(count by(link_id) (network_interface_status{job=\"green-network\",link_id=~\"LINK-S0|LINK-A0|LINK-A1|LINK-A2\"})) == 4)\nand (count((network_interface_status{job=\"green-network\",link_id=~\"LINK-S0|LINK-A0|LINK-A1|LINK-A2\"} == 0) or (network_interface_status{job=\"green-network\",link_id=~\"LINK-S0|LINK-A0|LINK-A1|LINK-A2\"} == 1)) == 4)\nand on() (up{job=\"green-network\"} == 1)"
+        },
+        {
+          "record": "green_total_power_watts",
+          "expr": "(sum(green_node_power_watts) and (count(green_node_power_watts) == 4))\n+ green_network_power_watts"
+        },
+        {
+          "alert": "GreenProtectedNodeUnavailable",
+          "expr": "green_node_active{node=~\"k3d-green-server-0|k3d-green-agent-0\"} == 0",
+          "for": "30s",
+          "labels": {
+            "severity": "critical"
+          },
+          "annotations": {
+            "summary": "A protected cluster node is not Ready"
+          }
+        },
+        {
+          "alert": "GreenNodeMetricInventoryIncomplete",
+          "expr": "(count(green_node_active) != 4) or absent(green_node_active)",
+          "for": "45s",
+          "labels": {
+            "severity": "critical"
+          },
+          "annotations": {
+            "summary": "Incomplete Kubernetes node inventory"
+          }
+        },
+        {
+          "alert": "GreenReadyNodeMissingCPU",
+          "expr": "(green_node_active == 1) unless on(node) green_node_cpu_utilization",
+          "for": "60s",
+          "labels": {
+            "severity": "warning"
+          },
+          "annotations": {
+            "summary": "A Ready node has no valid cAdvisor utilization"
+          }
+        }
+      ]
+    }
+  ]
+}
