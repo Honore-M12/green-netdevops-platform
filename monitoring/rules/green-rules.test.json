@@ -141,6 +141,16 @@
           ]
         },
         {
+          "expr": "sum(green_node_cpu_utilization_fast)",
+          "eval_time": "2m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 0.4
+            }
+          ]
+        },
+        {
           "expr": "sum(green_node_power_watts)",
           "eval_time": "2m",
           "exp_samples": [
@@ -951,6 +961,41 @@
           "expr": "green_total_power_watts",
           "eval_time": "2m",
           "exp_samples": []
+        }
+      ]
+    },
+    {
+      "interval": "15s",
+      "input_series": [
+        {
+          "series": "up{job=\"green-cadvisor\",node=\"k3d-green-agent-0\"}",
+          "values": "1+0x8"
+        },
+        {
+          "series": "container_cpu_usage_seconds_total{job=\"green-cadvisor\",node=\"k3d-green-agent-0\",namespace=\"apps\",pod=\"api-0\",container=\"api\",id=\"/api-0\"}",
+          "values": "0 0 0 0 0 0 0 0 13.5"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "sum(green_node_cpu_utilization_fast)",
+          "eval_time": "2m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 0.9
+            }
+          ]
+        },
+        {
+          "expr": "sum(green_node_cpu_utilization) < bool 0.6",
+          "eval_time": "2m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 1
+            }
+          ]
         }
       ]
     }

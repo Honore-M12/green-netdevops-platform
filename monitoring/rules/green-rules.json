@@ -17,6 +17,10 @@
           "expr": "clamp_max(\n  sum by (node) (\n    (rate(container_cpu_usage_seconds_total{job=\"green-cadvisor\",node!=\"\",container!=\"\",container!=\"POD\",pod!=\"\"}[2m])\n     and container_cpu_usage_seconds_total{job=\"green-cadvisor\",node!=\"\",container!=\"\",container!=\"POD\",pod!=\"\"})\n    and on(node) (up{job=\"green-cadvisor\"} == 1)\n  ), 1\n)"
         },
         {
+          "record": "green_node_cpu_utilization_fast",
+          "expr": "clamp_max(\n  sum by (node) (\n    (irate(container_cpu_usage_seconds_total{job=\"green-cadvisor\",node!=\"\",container!=\"\",container!=\"POD\",pod!=\"\"}[45s])\n     and container_cpu_usage_seconds_total{job=\"green-cadvisor\",node!=\"\",container!=\"\",container!=\"POD\",pod!=\"\"})\n    and on(node) (up{job=\"green-cadvisor\"} == 1)\n  ), 1\n)"
+        },
+        {
           "record": "green_pod_cpu_usage_cores",
           "expr": "sum by (namespace,pod,node) (\n  (rate(container_cpu_usage_seconds_total{job=\"green-cadvisor\",node!=\"\",namespace!=\"\",pod!=\"\",container!=\"\",container!=\"POD\"}[2m])\n   and container_cpu_usage_seconds_total{job=\"green-cadvisor\",node!=\"\",namespace!=\"\",pod!=\"\",container!=\"\",container!=\"POD\"})\n  and on(node) (up{job=\"green-cadvisor\"} == 1)\n)\nand on(namespace,pod,node) green_pod_scheduled_nonterminal"
         },

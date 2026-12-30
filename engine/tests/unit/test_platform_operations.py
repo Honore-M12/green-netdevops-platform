@@ -12,7 +12,15 @@ from optimizer.actions.platform import PlatformNodeOperations
 from optimizer.config import PROJECT_ROOT, load_rules
 from optimizer.decisions import Action, Decision
 from optimizer.guards import GuardResult
-from optimizer.models import ExternalServiceError, NetworkLink, NodeState, PodState, SafetyState
+from optimizer.models import (
+    ExternalServiceError,
+    MetricSample,
+    MetricSeries,
+    NetworkLink,
+    NodeState,
+    PodState,
+    SafetyState,
+)
 from optimizer.transactions import PendingAction
 
 TARGET = "k3d-green-agent-2"
@@ -75,6 +83,13 @@ def set_drained_state(operations, link_status):
         journal_ok=True,
     )
     operations.collector.collect.return_value = (state, 0.8)
+    operations.collector.collect_inventory.return_value = state
+    operations.collector.prometheus.instant.return_value = [
+        MetricSeries({"node": n.name}, (MetricSample(now, 0.2),)) for n in state.nodes
+    ]
+    operations.collector.prometheus.source_timestamps.return_value = {
+        (("node", n.name),): now - 1 for n in state.nodes
+    }
     operations.transactions.read.return_value = PendingAction(
         Action.CONSOLIDATE.value,
         TARGET,
@@ -364,3 +379,44 @@ def test_stale_post_drain_metrics_block_link_disable(operations):
         operations.disable_link(TARGET)
 
     operations.network.disable.assert_not_called()
+
+
+@pytest.mark.parametrize("method", ["disable_link", "stop_node"])
+def test_new_fast_pressure_blocks_irreversible_step(operations, method):
+    state = set_drained_state(operations, "down" if method == "stop_node" else "up")
+    operations.collector.prometheus.instant.return_value = [
+        MetricSeries({"node": n.name}, (MetricSample(state.timestamp, 0.8),)) for n in state.nodes
+    ]
+
+    with pytest.raises(ExternalServiceError, match="Fast CPU pressure"):
+        getattr(operations, method)(TARGET)
+
+    operations.network.disable.assert_not_called()
+    operations._stop_node.assert_not_called()
+
+
+def test_fast_restoration_revalidation_does_not_require_pod_metrics(operations):
+    state = set_drained_state(operations, "down")
+    state = replace(
+        state,
+        nodes=tuple(
+            replace(n, ready=False, schedulable=False, container_running=False)
+            if n.name == TARGET
+            else n
+            for n in state.nodes
+        ),
+    )
+    operations.transactions.read.return_value = None
+    operations.journal.last_node_action.return_value = state.timestamp - 10
+    operations.collector.collect_inventory.return_value = state
+    operations.collector.prometheus.instant.return_value = [
+        MetricSeries({"node": n.name}, (MetricSample(state.timestamp, 0.95),))
+        for n in state.nodes
+        if n.ready
+    ]
+    operations.collector.prometheus.source_timestamps.return_value = {
+        (("node", n.name),): state.timestamp - 1 for n in state.nodes if n.ready
+    }
+    operations.collector.collect.side_effect = ExternalServiceError("Missing app metrics")
+    operations.revalidate_restoration(TARGET)
+    operations.collector.collect.assert_not_called()

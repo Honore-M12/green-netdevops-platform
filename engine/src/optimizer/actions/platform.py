@@ -11,6 +11,11 @@ from optimizer.evaluation import evaluate_state
 from optimizer.guards import evaluate_guards
 from optimizer.journal import JournalError
 from optimizer.models import ExternalServiceError
+from optimizer.pressure import (
+    read_pressure,
+    require_consolidation_headroom,
+    restoration_candidate,
+)
 from optimizer.safety import hydrate_safety_state
 
 NODE_LINKS = {topology[0]: link_id for link_id, topology in LINK_TOPOLOGY.items()}
@@ -81,6 +86,17 @@ class PlatformNodeOperations:
             raise ExternalServiceError(f"Consolidation guard rejected: {reason}")
 
         require_fresh_metrics(state, self.config, time.time())
+        self._require_fast_headroom()
+
+    def _require_fast_headroom(self):
+        current = self.collector.collect_inventory(time.time())
+        pressure = read_pressure(
+            self.collector.prometheus,
+            current,
+            self.config,
+            reference_time=time.time(),
+        )
+        require_consolidation_headroom(pressure, self.config)
 
     def cordon(self, node):
         self._authorize_mutation(node)
@@ -92,7 +108,7 @@ class PlatformNodeOperations:
 
     def drain(self, node):
         self._authorize_mutation(node)
-        self.kubernetes.drain(node)
+        self.kubernetes.drain(node, check_pressure=self._require_fast_headroom)
 
     def verify_evacuated_workloads(self, node):
         self._authorize(node)
@@ -114,6 +130,8 @@ class PlatformNodeOperations:
         # Replacement pods may not have appeared in Prometheus yet.
         deadline = time.monotonic() + min(30, self.config.guards.drain_timeout_s)
         while True:
+            # Check pressure even while new application metrics are missing.
+            self._require_fast_headroom()
             try:
                 state, used_cpu = self.collector.collect(time.time())
                 break
@@ -147,6 +165,7 @@ class PlatformNodeOperations:
             raise ExternalServiceError("Workload evacuation no longer confirmed")
 
         require_fresh_metrics(state, self.config, time.time())
+        self._require_fast_headroom()
 
     def disable_link(self, node):
         self._authorize_mutation(node)
@@ -239,6 +258,29 @@ class PlatformNodeOperations:
 
     def revalidate_restoration(self, node):
         self._authorize_mutation(node)
+
+        inventory = hydrate_safety_state(
+            self.collector.collect_inventory(time.time()),
+            self.journal,
+            self.transactions,
+        )
+        try:
+            pressure = read_pressure(
+                self.collector.prometheus,
+                inventory,
+                self.config,
+                reference_time=time.time(),
+            )
+        except ExternalServiceError:
+            # The original sustained-demand path remains available, but it
+            # still requires independently validated, fresh slow metrics.
+            pressure = None
+        candidate = restoration_candidate(inventory, pressure, self.config) if pressure else None
+        if candidate is not None:
+            decision, guard = candidate
+            if decision.target != node or not guard.allowed:
+                raise ExternalServiceError(f"Fast restoration guard rejected: {guard.reason}")
+            return
 
         state, used_cpu = self.collector.collect(time.time())
 

@@ -77,6 +77,20 @@ class HistoricalPrometheus:
         self.state = state
         self.fault = fault
 
+    def instant(self, metric, *, now, **kwargs):
+        assert metric == "green_node_cpu_utilization_fast"
+        return [
+            MetricSeries({"node": node.name}, (MetricSample(now, 0.2),))
+            for node in self.state.nodes
+            if node.ready
+        ]
+
+    def source_timestamps(self, metric, *, now, **kwargs):
+        return {
+            tuple(sorted(item.labels.items())): now - 15
+            for item in self.instant(metric, now=now, **kwargs)
+        }
+
     def history(self, metric, start, end, step, **kwargs):
         times = [start + offset for offset in range(0, int(end - start) + 1, step)]
 
@@ -1099,3 +1113,104 @@ def test_actual_cpu_restoration_uses_sixty_second_history(config, state):
     assert result.decision.target == "k3d-green-agent-1"
     assert result.decision.reason == "sustained_high_actual_cpu_usage"
     assert result.guard.allowed
+
+
+def fast_cpu(runtime, values, *, stale=False):
+    """Use actual per-node observations instead of the historical test defaults."""
+
+    def instant(metric, *, now, **kwargs):
+        assert metric == "green_node_cpu_utilization_fast"
+        return [
+            MetricSeries({"node": node}, (MetricSample(now, value),))
+            for node, value in values.items()
+        ]
+
+    def timestamps(metric, *, now, **kwargs):
+        return {(("node", node),): now - (45 if stale else 10) for node in values}
+
+    runtime.collector.prometheus.instant = instant
+    runtime.collector.prometheus.source_timestamps = timestamps
+
+
+@pytest.mark.parametrize("fault", ["high_pressure", "missing", "stale"])
+def test_fast_observation_vetoes_consolidation(runtime_factory, state, fault):
+    runtime = runtime_factory()
+    values = {node.name: 0.65 if fault == "high_pressure" else 0.1 for node in state.nodes}
+    if fault == "missing":
+        values.pop(TARGET)
+    fast_cpu(runtime, values, stale=fault == "stale")
+
+    with runtime.transactions.exclusive():
+        result = runtime.cycle(NOW)
+
+    assert result.decision.action == Action.CONSOLIDATE
+    assert result.result == "skipped"
+    assert result.detail in {
+        "Fast CPU pressure prevents consolidation",
+        "fast_pressure_unavailable",
+    }
+
+
+@pytest.mark.parametrize(
+    ("usage", "reason"),
+    [
+        ((0.83, 0.82, 0.81), "fast_high_cluster_cpu"),
+        ((0.95, 0.2, 0.1), "fast_hot_node"),
+    ],
+)
+def test_fast_restoration_without_pod_history_or_wait(runtime_factory, state, usage, reason):
+    state = replace(
+        state,
+        nodes=tuple(
+            replace(node, ready=False, schedulable=False, container_running=False)
+            if node.name == TARGET
+            else node
+            for node in state.nodes
+        ),
+        links=tuple(
+            replace(link, status="down") if link.node == TARGET else link for link in state.links
+        ),
+        pods=(),
+    )
+    runtime = runtime_factory(platform_state=state)
+    runtime.startup_checked = True
+
+    # A new replacement pod has no recording rule yet.
+    def failing_collection(now):
+        raise InvalidMetricError("Missing application metrics")
+
+    runtime.collector.collect = failing_collection
+    fast_cpu(runtime, dict(zip((n.name for n in state.nodes if n.ready), usage, strict=True)))
+    runtime.journal.last_node_action = lambda: NOW - 10
+
+    with runtime.transactions.exclusive():
+        result = runtime.cycle(NOW)
+
+    assert result.decision.action == Action.RESTORE
+    assert result.decision.target == TARGET
+    assert result.detail == f"dry_run: {reason}"
+    entry = runtime.journal.read()[-1]
+    assert entry.observed["pressure_signal"] == "fast"
+    assert entry.observed["fast_cpu_max"] == max(usage)
+
+
+def test_fast_restore_still_blocks_inconsistent_network(runtime_factory, state):
+    state = replace(
+        state,
+        nodes=tuple(
+            replace(node, ready=False, schedulable=False, container_running=False)
+            if node.name == TARGET
+            else node
+            for node in state.nodes
+        ),
+        pods=(),
+        # The link erroneously remains up.
+    )
+    runtime = runtime_factory(platform_state=state)
+    runtime.startup_checked = True
+    fast_cpu(runtime, {n.name: 0.95 for n in state.nodes if n.ready})
+
+    with runtime.transactions.exclusive():
+        result = runtime.cycle(NOW)
+
+    assert result.detail == "inconsistent_node_link_state"

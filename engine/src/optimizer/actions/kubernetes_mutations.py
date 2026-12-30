@@ -196,7 +196,7 @@ class KubernetesMutations:
 
         return candidates, snapshot
 
-    def _evict(self, pod, deadline):
+    def _evict(self, pod, deadline, check_pressure=None):
         eviction = client.V1Eviction(
             metadata=client.V1ObjectMeta(
                 name=pod.metadata.name,
@@ -211,6 +211,8 @@ class KubernetesMutations:
         )
 
         while time.monotonic() < deadline:
+            if check_pressure is not None:
+                check_pressure()
             try:
                 self.api.create_namespaced_pod_eviction(
                     name=pod.metadata.name,
@@ -277,7 +279,7 @@ class KubernetesMutations:
             for identity, expected in snapshot.expected_replicas.items()
         )
 
-    def drain(self, node):
+    def drain(self, node, *, check_pressure=None):
         self._authorize(node)
 
         if not self.is_cordoned(node):
@@ -290,9 +292,13 @@ class KubernetesMutations:
         self.snapshots[node] = snapshot
 
         for pod in candidates:
-            self._evict(pod, deadline)
+            self._evict(pod, deadline, check_pressure)
 
+        next_pressure_check = 0.0
         while time.monotonic() < deadline:
+            if check_pressure is not None and time.monotonic() >= next_pressure_check:
+                check_pressure()
+                next_pressure_check = time.monotonic() + 15
             if self._evacuation_confirmed(node, snapshot, self._pods()):
                 return
 

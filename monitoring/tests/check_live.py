@@ -58,6 +58,9 @@ def check():
     cpu = metrics("green_node_cpu_utilization", ["node"])
     assert all(k in cpu for k, ready in observed.items() if ready), f"Missing CPU: {cpu}"
     assert all(0 <= value <= 1 for value in cpu.values()), cpu
+    fast = metrics("green_node_cpu_utilization_fast", ["node"])
+    assert all(k in fast for k, ready in observed.items() if ready), f"Missing fast CPU: {fast}"
+    assert all(0 <= value <= 1 for value in fast.values()), fast
     power = metrics("green_node_power_watts", ["node"])
     assert set(power) == set(observed), power
     for node, ready in observed.items():
@@ -89,6 +92,10 @@ def check():
         for item in query(f"time() - timestamp({name})"):
             age = float(item["value"][1])
             assert 0 <= age <= 45, (name, age)
+
+    for item in query("time() - timestamp(green_node_cpu_utilization_fast)"):
+        age = float(item["value"][1])
+        assert 0 <= age <= 30, ("fast CPU", age)
 
     for pod in kubectl("-n", "monitoring", "get", "pods")["items"]:
         phase = pod["status"].get("phase")

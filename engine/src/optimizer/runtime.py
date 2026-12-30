@@ -9,6 +9,13 @@ from optimizer.decisions import Action, Decision
 from optimizer.evaluation import evaluate_state
 from optimizer.journal import JournalError, make_entry
 from optimizer.models import ExternalServiceError
+from optimizer.pressure import (
+    read_pressure,
+    require_consolidation_headroom,
+    require_pressure_freshness,
+    restoration_candidate,
+    rightsizing_safe,
+)
 from optimizer.reconciliation import plan_reconciliation
 from optimizer.safety import hydrate_safety_state
 
@@ -397,6 +404,36 @@ class OptimizerRuntime:
             details,
         )
 
+    def _execute_node(self, decision, observed):
+        if self.config.dry_run:
+            return self._finish(decision, "skipped", f"dry_run: {decision.reason}", observed)
+
+        executor = {
+            Action.CONSOLIDATE: self.consolidation_executor,
+            Action.RESTORE: self.restoration_executor,
+        }.get(decision.action)
+        if executor is None:
+            return self._finish(decision, "skipped", "action_executor_not_available", observed)
+
+        return self._finish_action(decision, executor.execute(decision.target), observed)
+
+    def _fast_restoration(self, state, pressure, observed):
+        candidate = restoration_candidate(state, pressure, self.config)
+        if candidate is None:
+            return None
+        decision, guard = candidate
+        observed.update(
+            ready_nodes=sorted(pressure.utilization),
+            stopped_nodes=sorted(n.name for n in state.nodes if not n.container_running),
+            current_actual_utilization=pressure.mean,
+            used_cpu=sum(pressure.utilization.values()) * self.config.node_cpu_capacity,
+            restoration_threshold=self.config.rules.restore_node.utilization_above,
+            pressure_signal="fast",
+        )
+        if not guard.allowed:
+            return self._finish(decision, "skipped", guard.reason, observed)
+        return self._execute_node(decision, observed)
+
     def cycle(self, now: float) -> CycleResult:
         started = time.monotonic()
         if self.halted:
@@ -408,11 +445,18 @@ class OptimizerRuntime:
             if startup_result is not None:
                 return startup_result
 
+        collection_error = None
         try:
             state, used_cpu = self.collector.collect(now)
-
         except ExternalServiceError as exc:
-            return self._skip(f"collection_failed: {exc}")
+            # A replacement pod may not yet have metrics. Restoration only
+            # requires fresh node pressure and verified current inventory.
+            collection_error = str(exc)
+            try:
+                state = self.collector.collect_inventory(now + time.monotonic() - started)
+            except ExternalServiceError:
+                return self._skip(f"collection_failed: {collection_error}")
+            used_cpu = None
 
         state = hydrate_safety_state(
             state,
@@ -436,6 +480,25 @@ class OptimizerRuntime:
                 "unfinished_transaction",
                 observed,
             )
+
+        pressure = None
+        try:
+            pressure = read_pressure(
+                self.collector.prometheus,
+                state,
+                self.config,
+                reference_time=now + time.monotonic() - started,
+            )
+        except ExternalServiceError as exc:
+            observed["fast_pressure_unavailable"] = str(exc)
+        if pressure is not None:
+            observed.update(pressure.observed())
+            restored = self._fast_restoration(state, pressure, observed)
+            if restored is not None:
+                return restored
+
+        if collection_error is not None:
+            return self._skip(f"collection_failed: {collection_error}", observed)
 
         evaluation = evaluate_state(
             self.collector.prometheus,
@@ -479,10 +542,19 @@ class OptimizerRuntime:
         except ExternalServiceError as exc:
             return self._skip(f"invalid_observations: {exc}", observed)
 
+        if pressure is not None:
+            try:
+                require_pressure_freshness(pressure, self.config, now + time.monotonic() - started)
+            except ExternalServiceError as exc:
+                observed["fast_pressure_unavailable"] = str(exc)
+                pressure = None
+
         # Do not restart workloads to reduce requests while CPU is saturated,
         # while a pod is CPU-unschedulable, or when the observations are invalid.
         rightsizing_available = (
-            snapshot is not None
+            pressure is not None
+            and rightsizing_safe(pressure, self.config)
+            and snapshot is not None
             and bool(snapshot.ready_nodes)
             and not snapshot.cpu_unschedulable
             and snapshot.used_cpu / (len(snapshot.ready_nodes) * self.config.node_cpu_capacity)
@@ -533,31 +605,12 @@ class OptimizerRuntime:
 
             return self._finish(decision, "skipped", reason, observed)
 
-        if self.config.dry_run:
-            return self._finish(
-                decision,
-                "skipped",
-                f"dry_run: {decision.reason}",
-                observed,
-            )
+        if decision.action == Action.CONSOLIDATE:
+            if pressure is None:
+                return self._finish(decision, "skipped", "fast_pressure_unavailable", observed)
+            try:
+                require_consolidation_headroom(pressure, self.config)
+            except ExternalServiceError as exc:
+                return self._finish(decision, "skipped", str(exc), observed)
 
-        executor = {
-            Action.CONSOLIDATE: self.consolidation_executor,
-            Action.RESTORE: self.restoration_executor,
-        }.get(decision.action)
-
-        if executor is None:
-            return self._finish(
-                decision,
-                "skipped",
-                "action_executor_not_available",
-                observed,
-            )
-
-        outcome = executor.execute(decision.target)
-
-        return self._finish_action(
-            decision,
-            outcome,
-            observed,
-        )
+        return self._execute_node(decision, observed)

@@ -368,3 +368,15 @@ def test_protection_label_added_after_drain_blocks_verification(platform):
 
     with pytest.raises(ExternalServiceError, match="Protected node"):
         operations.verify_evacuated_workloads(TARGET)
+
+
+def test_pressure_blocks_eviction_before_node_stop(platform):
+    operations, api, _ = platform
+    api.list_pod_for_all_namespaces.return_value = client.V1PodList(items=[make_pod()])
+
+    def rising_pressure():
+        raise ExternalServiceError("Fast CPU pressure prevents consolidation")
+
+    with pytest.raises(ExternalServiceError, match="Fast CPU pressure"):
+        operations.drain(TARGET, check_pressure=rising_pressure)
+    api.create_namespaced_pod_eviction.assert_not_called()

@@ -136,13 +136,13 @@ def evaluate_guards(
         if not math.isfinite(elapsed) or elapsed < 0:
             return reject("invalid_action_timestamp")
 
-        if elapsed < guards.action_cooldown_s:
+        if decision.action == Action.CONSOLIDATE and elapsed < guards.action_cooldown_s:
             return reject("node_action_cooldown")
 
-    if decision.action == Action.CONSOLIDATE:
-        if not state.journal_ok:
-            return reject("journal_unavailable")
+    if not state.journal_ok:
+        return reject("journal_unavailable")
 
+    if decision.action == Action.CONSOLIDATE:
         if not node.ready or node.schedulable == after_drain:
             return reject("candidate_not_available")
 

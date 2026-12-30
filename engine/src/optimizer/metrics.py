@@ -15,6 +15,7 @@ from optimizer.models import (
 METRIC_LABELS = {
     "green_node_active": ("node",),
     "green_node_cpu_utilization": ("node",),
+    "green_node_cpu_utilization_fast": ("node",),
     "green_node_power_watts": ("node",),
     "green_pod_cpu_usage_cores": ("namespace", "pod", "node"),
     "green_pod_cpu_request_cores": ("namespace", "pod", "node"),
@@ -89,7 +90,11 @@ class PrometheusClient:
         if not timestamp_values and metric in BINARY_METRICS and value not in (0, 1):
             raise InvalidMetricError(f"Invalid binary value for {metric}")
 
-        if not timestamp_values and metric == "green_node_cpu_utilization" and value > 1:
+        if (
+            not timestamp_values
+            and metric in {"green_node_cpu_utilization", "green_node_cpu_utilization_fast"}
+            and value > 1
+        ):
             raise InvalidMetricError("CPU utilization exceeds 1")
 
         return MetricSample(timestamp, value)

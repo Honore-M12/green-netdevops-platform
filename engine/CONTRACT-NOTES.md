@@ -60,3 +60,57 @@ low-load phase; it is not a reason to change the window without evidence.
 The new restoration rule does not guarantee that all burst-related
 service interruptions will disappear before the 60-second duration and
 node startup have elapsed.
+
+## Follow-up after the first integrated sudden-peak experiment (D)
+
+Status: implementation and automated regression tests; live re-validation
+required. This supersedes the earlier statement that all restoration
+actions must wait for the node-action cooldown and that no additional
+metric is necessary. It does not change the referenced PDF.
+
+Evidence from `green-reference-v1/r1-D`: the second successful
+consolidation started approximately 12.38 minutes into the profile,
+after the sudden peak began at minute 12. It completed at 13.13 minutes.
+Restoration succeeded only at 16.95 minutes. There were 3,903 HTTP
+failures out of 32,718 requests (11.93%); the API alone experienced
+28.86% failures during the sudden peak. These results remain historical
+evidence and must not be overwritten.
+
+The decision policy is now asymmetric:
+
+- Preserve the original 120-second consolidation history, projected
+  request threshold of 60%, slow CPU checks, protected workloads/nodes,
+  minimum two nodes, and transaction protections.
+- Add `green_node_cpu_utilization_fast`: the last two available
+  cAdvisor observations via PromQL `irate(...[45s])`, recorded every
+  15 seconds. Its sample timestamp must be at most 30 seconds old;
+  every Ready/running node must have valid data. A missing sample is
+  never treated as zero. The power model continues using the original
+  two-minute CPU rate; fast pressure does not change energy accounting.
+- Veto consolidation if recent projected actual CPU is at least 60% of
+  remaining capacity or any active node is at least 90% utilized.
+  Recheck just before cordon, before each eviction (including PDB
+  retries), periodically while waiting for evacuation, before disabling
+  the link and before stopping Docker. Existing rollback handles an
+  aborted transaction.
+- Restore immediately on a valid short-window mean above 75%, a local
+  hotspot at or above 90%, or a CPU-unschedulable application pod. The
+  existing 60-second restoration rules remain available. Restoration
+  still requires trustworthy infrastructure inventory, journal and
+  transaction state. It does not require unchanged historical pod
+  identities when using the fast path.
+- Apply the 120-second node-action cooldown to consolidation only.
+  Restoring capacity must not wait for that cooldown. A subsequent
+  consolidation still waits, including after a restoration.
+- Do not initiate rightsizing if recent CPU pressure is high or the
+  short-window observations are unavailable.
+
+The 90% hotspot threshold is a conservative local saturation guard,
+not a revised global 75% threshold. The 30-second engine loop, the load
+profile and the acceptance criteria remain unchanged. No extra replica
+or forced eviction is introduced after restoration: Kubernetes does
+not redistribute existing pods on uncordon. Verify actual API pod
+placement in the repeat D before selecting a safe redistribution policy.
+Node-level restoration alone must not be presented as proof of recovered
+application throughput. A successful live run is necessary before
+claiming CA6, and before repeating expensive A/B/C comparisons.
