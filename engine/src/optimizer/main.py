@@ -16,6 +16,7 @@ from optimizer.actions.kubernetes import KubernetesClient
 from optimizer.actions.kubernetes_mutations import KubernetesMutations
 from optimizer.actions.network import NetworkClient
 from optimizer.actions.platform import PlatformNodeOperations
+from optimizer.actions.redistribution import ApiRedistributor
 from optimizer.actions.restoration import RestorationExecutor
 from optimizer.actions.rightsizing import RightsizingExecutor
 from optimizer.actions.workloads import WorkloadOperations
@@ -114,6 +115,7 @@ def build_runtime(config, settings, metrics, *, transactions=None):
             operations,
             transactions,
             revalidate=operations.revalidate_restoration,
+            redistribute=ApiRedistributor(workloads, client.PolicyV1Api(kubernetes.api_client)),
             dry_run=config.dry_run,
             ready_timeout=config.guards.drain_timeout_s,
         )

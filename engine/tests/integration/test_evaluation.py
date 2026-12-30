@@ -1214,3 +1214,28 @@ def test_fast_restore_still_blocks_inconsistent_network(runtime_factory, state):
         result = runtime.cycle(NOW)
 
     assert result.detail == "inconsistent_node_link_state"
+
+
+def test_runtime_records_redistribution_evidence(runtime_factory):
+    from optimizer.actions.interfaces import ActionOutcome
+    from optimizer.decisions import Decision
+
+    runtime = runtime_factory(dry_run=False)
+    evidence = {
+        "status": "verified",
+        "before": {"api-a": "agent-0", "api-b": "agent-0"},
+        "after": {"api-c": "agent-1", "api-b": "agent-0"},
+    }
+    with runtime.transactions.exclusive():
+        runtime.transactions.begin(Action.RESTORE, TARGET, NOW)
+        runtime.transactions.advance("final_state_verified")
+        result = runtime._finish_action(
+            Decision(Action.RESTORE, TARGET, "test"),
+            ActionOutcome(
+                "success", "node_restored", ("final_state_verified",), redistribution=evidence
+            ),
+            {},
+        )
+    assert result.journaled
+    assert runtime.journal.read()[-1].observed["redistribution"] == evidence
+    assert runtime.transactions.read() is None

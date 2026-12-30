@@ -10,6 +10,7 @@ class ActionOutcome:
     detail: str
     steps: tuple[str, ...]
     degraded: bool = False
+    redistribution: dict | None = None
 
 
 class NodeOperations(Protocol):

@@ -67,6 +67,23 @@ def check():
         expected = 50 + 100 * cpu[node] if ready else 0
         assert math.isclose(power[node], expected, abs_tol=1e-7), (node, expected, power[node])
 
+    # Scenario comparisons also require the actual available replica inventory.
+    replica_metric = 'kube_deployment_status_replicas_available{namespace="apps",job="green-ksm"}'
+    replicas = metrics(replica_metric, ["deployment"])
+    deployments = kubectl("-n", "apps", "get", "deployments")["items"]
+    expected_replicas = {
+        (d["metadata"]["name"],): d["status"].get("availableReplicas", 0)
+        for d in deployments if d["metadata"]["name"] in {"api", "web"}
+    }
+    assert set(expected_replicas) == {("api",), ("web",)}, expected_replicas
+    assert all(replicas.get(k) == v for k, v in expected_replicas.items()), (
+        f"Missing or inconsistent available replicas: {replicas} vs {expected_replicas}"
+    )
+    for item in query(f"time() - timestamp({replica_metric})"):
+        age = float(item["value"][1])
+        assert 0 <= age <= 45, ("available replicas", age)
+    print("PASS: real available API and Web replica metrics")
+
     pods = kubectl("-n", "apps", "get", "pods")["items"]
     requests = metrics("green_pod_cpu_request_cores", ["namespace", "pod", "node"])
     usage = metrics("green_pod_cpu_usage_cores", ["namespace", "pod", "node"])

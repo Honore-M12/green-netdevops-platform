@@ -80,7 +80,7 @@ prometheus:
           - targets: ["green-kube-state-metrics.monitoring.svc.cluster.local:8080"]
         metric_relabel_configs:
           - source_labels: [__name__]
-            regex: 'kube_node_status_condition|kube_pod_info|kube_pod_status_phase|kube_pod_container_resource_requests|kube_pod_owner'
+            regex: 'kube_node_status_condition|kube_pod_info|kube_pod_status_phase|kube_pod_container_resource_requests|kube_pod_owner|kube_deployment_status_replicas_available'
             action: keep
       - job_name: green-network
         static_configs:

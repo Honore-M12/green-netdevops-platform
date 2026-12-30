@@ -114,3 +114,47 @@ placement in the repeat D before selecting a safe redistribution policy.
 Node-level restoration alone must not be presented as proof of recovered
 application throughput. A successful live run is necessary before
 claiming CA6, and before repeating expensive A/B/C comparisons.
+
+
+## Redistribution after restoration (second D diagnosis)
+
+The adaptive engine successfully restored both workers during the peak, but
+the final API inventory remained on only two physical one-core nodes: two
+replicas on agent-0 and one on server-0. At 45 API requests/s with 50 ms CPU
+per request, this placement cannot provide 2.25 CPU cores. The API error rate
+during the sudden peak was 31.10%. A separate paired 150-second calibration
+at 45 API + 45 Web requests/s, preserving three replicas and the same
+resources, confirmed the placement bottleneck:
+
+| Measurement | Before one controlled eviction | After verified spreading |
+|---|---:|---:|
+| API requests | 6751 | 6751 |
+| API errors | 1975 (29.25%) | 0 (0%) |
+| API p95 | 2450 ms | 423.79 ms |
+| All HTTP errors | 1975 / 13502 | 0 / 13502 |
+
+The normal restoration executor now calls a bounded redistribution hook
+after verifying Docker, link, Ready and uncordon. Only the known stateless
+apps/api Deployment is eligible. It must have at least three healthy replicas
+of its current ReplicaSet, no HPA, no protected labels, a current PDB that
+permits disruption, and a Ready/schedulable restored node without an API
+replica. One replica on a crowded node may be evicted using the eviction API
+with identity preconditions. Kubernetes chooses placement; the engine verifies
+the replacement is Ready, the other replicas did not move and the number of
+distinct eligible nodes serving the API increased. No scaling, forced binding,
+Deployment patch, database eviction, retry on PDB denial or repeated eviction
+within a restoration is introduced. The original thresholds and scenario
+profiles remain unchanged.
+
+The restoration result describes verified node availability separately from
+redistribution, whose status, reason, accepted eviction and before/after
+placement are journaled. An unsuccessful move never stops the restored node.
+An interrupted restoration is reconciled without replaying the optional move;
+startup recovery has no redistribution callback. A replacement may take time
+or the scheduler may decline to improve spread. The manual calibration does
+not establish CA6, which still requires the full unchanged live scenario D.
+
+Monitoring now retains kube_deployment_status_replicas_available, and live
+preflight compares the API/Web counts against Kubernetes. The nine invalid
+model-power intervals in the adaptive D run remain missing, not zero-filled.
+The original measured RAPL series and historical results remain unchanged.

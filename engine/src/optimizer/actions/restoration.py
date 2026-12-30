@@ -20,6 +20,7 @@ class RestorationExecutor:
         transactions,
         *,
         revalidate: Callable[[str], None],
+        redistribute: Callable[[str], dict] | None = None,
         dry_run: bool = True,
         ready_timeout: float = 120,
         poll_interval: float = 2,
@@ -30,6 +31,7 @@ class RestorationExecutor:
         self.operations = operations
         self.transactions = transactions
         self.revalidate = revalidate
+        self.redistribute = redistribute
         self.dry_run = dry_run
         self.ready_timeout = ready_timeout
         self.poll_interval = poll_interval
@@ -116,6 +118,7 @@ class RestorationExecutor:
                 degraded=True,
             )
 
+        redistribution = None
         try:
             # Keep the node unschedulable until recovery.
             self.transactions.advance("cordon_pending")
@@ -184,6 +187,24 @@ class RestorationExecutor:
                 "Final restoration state inconsistent",
             )
 
+            if self.redistribute is not None and not resume:
+                # Crash recovery never replays an optional pod eviction.
+                self.transactions.advance("redistribution_pending")
+                try:
+                    redistribution = self.redistribute(node)
+                except ExternalServiceError as exc:
+                    redistribution = {"status": "unconfirmed", "reason": str(exc)}
+                steps.append(f"redistribution_{redistribution['status']}")
+                LOGGER.info("Post-restoration redistribution: %s", redistribution)
+
+                self._require(
+                    self.operations.container_running(node)
+                    and self.operations.node_ready(node)
+                    and self.operations.link_status(node) == "up"
+                    and not self.operations.is_cordoned(node),
+                    "Node changed during redistribution",
+                )
+
             steps.append("final_state_verified")
             self.transactions.advance("final_state_verified")
 
@@ -191,6 +212,7 @@ class RestorationExecutor:
                 "success",
                 "node_restored",
                 tuple(steps),
+                redistribution=redistribution,
             )
 
         except Exception as exc:
@@ -233,4 +255,5 @@ class RestorationExecutor:
                 f"restoration_failed: {exc}",
                 tuple(steps),
                 degraded=True,
+                redistribution=redistribution,
             )

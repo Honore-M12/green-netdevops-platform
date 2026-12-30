@@ -113,6 +113,11 @@ def test_live_wiring_shares_adapters_and_transaction_store(assembly, monkeypatch
     assert runtime.restoration_executor.operations is operations
     assert runtime.recovery_executor.operations is operations
     assert runtime.restoration_executor.revalidate == operations.revalidate_restoration
+    assert (
+        runtime.restoration_executor.redistribute.workloads
+        is runtime.rightsizing_executor.workloads
+    )
+    assert runtime.recovery_executor.redistribute is None
     assert runtime.recovery_executor.revalidate == operations.revalidate_recovery
 
     for executor in (

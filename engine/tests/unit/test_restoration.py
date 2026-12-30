@@ -322,10 +322,12 @@ def test_resume_interrupted_consolidation(tmp_path):
     operations = FakeRestorationOperations()
     transactions = TransactionStore(tmp_path)
 
+    redistribution = Mock()
     executor = RestorationExecutor(
         operations,
         transactions,
         revalidate=Mock(),
+        redistribute=redistribution,
         dry_run=False,
         ready_timeout=0.02,
         poll_interval=0.001,
@@ -355,3 +357,48 @@ def test_resume_interrupted_consolidation(tmp_path):
 
     assert pending.action == Action.CONSOLIDATE.value
     assert pending.step == "final_state_verified"
+    redistribution.assert_not_called()
+
+
+@pytest.mark.parametrize("status", ["verified", "skipped", "not_improved", "unconfirmed"])
+def test_redistribution_after_restoration_records_result_and_keeps_node(tmp_path, status):
+    operations = FakeRestorationOperations()
+    transactions = TransactionStore(tmp_path)
+
+    def redistribute(node):
+        assert node == TARGET
+        assert operations.running and operations.ready and not operations.cordoned
+        assert operations.link == "up"
+        assert transactions.read().step == "redistribution_pending"
+        return {"status": status, "reason": "test"}
+
+    callback = Mock(side_effect=redistribute)
+    executor = RestorationExecutor(
+        operations,
+        transactions,
+        revalidate=Mock(),
+        redistribute=callback,
+        dry_run=False,
+    )
+    result = executor.execute(TARGET)
+    callback.assert_called_once_with(TARGET)
+    assert result.result == "success"
+    assert result.redistribution["status"] == status
+    assert f"redistribution_{status}" in result.steps
+    assert operations.running and operations.ready and not operations.cordoned
+    assert operations.link == "up"
+    assert transactions.read().step == "final_state_verified"
+
+
+def test_dry_run_never_redistributes(tmp_path):
+    operations = FakeRestorationOperations()
+    callback = Mock()
+    executor = RestorationExecutor(
+        operations,
+        TransactionStore(tmp_path),
+        revalidate=Mock(),
+        redistribute=callback,
+        dry_run=True,
+    )
+    assert executor.execute(TARGET).result == "skipped"
+    callback.assert_not_called()

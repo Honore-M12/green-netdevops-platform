@@ -153,6 +153,9 @@ class OptimizerRuntime:
             "degraded": outcome.degraded,
         }
 
+        if outcome.redistribution is not None:
+            details["redistribution"] = outcome.redistribution
+
         if pending is not None:
             details["transaction"] = transaction_identity(pending)
 
