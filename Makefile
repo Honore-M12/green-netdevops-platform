@@ -1,5 +1,4 @@
 .DEFAULT_GOAL := help
-
 SHELL := /bin/bash
 
 K3D_CLUSTER_NAME ?= green
@@ -11,26 +10,31 @@ DECISION_LOG ?= engine/logs/decisions.jsonl
 DRY_RUN ?= true
 RUN_ID ?=
 
-export K3D_CLUSTER_NAME KUBECONFIG
-export PROMETHEUS_URL NETWORK_API_URL
-export ENGINE_RULES_FILE DECISION_LOG
-export DRY_RUN RUN_ID
+export K3D_CLUSTER_NAME KUBECONFIG PROMETHEUS_URL NETWORK_API_URL
+export ENGINE_RULES_FILE DECISION_LOG DRY_RUN RUN_ID
 
-.PHONY: help up down reset test engine scenario-a scenario-b scenario-c
-
+.PHONY: help up down reset test engine scenario-a scenario-b scenario-c deploy test-node-cycle test-e1
 help:
-	@echo "Green NetDevOps Platform"
-	@echo ""
-	@echo "Available commands:"
-	@echo "  make up          Start the platform"
-	@echo "  make down        Stop the platform"
-	@echo "  make reset       Restore initial state"
-	@echo "  make test        Run tests"
-	@echo "  make engine      Start optimization engine"
-	@echo "  make scenario-a  Run baseline scenario"
-	@echo "  make scenario-b  Run HPA scenario"
-	@echo "  make scenario-c  Run Green NetDevOps scenario"
-
-up down reset test engine scenario-a scenario-b scenario-c:
-	@echo "Target '$@' is not implemented yet."
-	@exit 1
+	@echo "make up | down | reset | test | engine | deploy | scenario-a/b/c"
+up:
+	bash infra/scripts/up.sh
+down:
+	k3d cluster stop green
+reset:
+	bash infra/scripts/reset.sh
+test:
+	bash infra/scripts/test.sh
+engine:
+	PYTHONPATH=engine/src python3 -m optimizer.main
+deploy:
+	bash infra/scripts/deploy.sh
+test-node-cycle:
+	bash infra/scripts/test-node-cycle.sh
+test-e1:
+	bash infra/scripts/test-e1.sh
+scenario-a:
+	bash scenarios/run-baseline.sh
+scenario-b:
+	bash scenarios/run-hpa.sh
+scenario-c:
+	bash scenarios/run-platform.sh

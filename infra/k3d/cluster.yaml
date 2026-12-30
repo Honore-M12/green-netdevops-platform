@@ -1,0 +1,22 @@
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: green
+servers: 1
+agents: 3
+ports:
+  - port: "127.0.0.1:8081:30081"
+    nodeFilters: [loadbalancer]
+  - port: "127.0.0.1:8082:30082"
+    nodeFilters: [loadbalancer]
+  - port: "127.0.0.1:9090:30090"
+    nodeFilters: [loadbalancer]
+  - port: "127.0.0.1:3000:30300"
+    nodeFilters: [loadbalancer]
+options:
+  k3d:
+    wait: true
+    timeout: "180s"
+  kubeconfig:
+    updateDefaultKubeconfig: false
+    switchCurrentContext: false
