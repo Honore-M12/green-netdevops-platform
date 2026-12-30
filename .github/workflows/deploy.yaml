@@ -1,4 +1,4 @@
-name: Déploiement de référence
+name: Reference deployment
 on:
   workflow_dispatch:
 jobs:

@@ -4,19 +4,33 @@ metadata:
   name: green
 servers: 1
 agents: 3
+image: rancher/k3s:v1.35.5-k3s1
+kubeAPI:
+  host: "127.0.0.1"
+  hostIP: "127.0.0.1"
+  hostPort: "6445"
 ports:
-  - port: "127.0.0.1:8081:30081"
-    nodeFilters: [loadbalancer]
-  - port: "127.0.0.1:8082:30082"
-    nodeFilters: [loadbalancer]
   - port: "127.0.0.1:9090:30090"
-    nodeFilters: [loadbalancer]
+    nodeFilters: [server:0]
   - port: "127.0.0.1:3000:30300"
-    nodeFilters: [loadbalancer]
+    nodeFilters: [server:0]
+  - port: "127.0.0.1:8081:30081"
+    nodeFilters: [server:0]
+  - port: "127.0.0.1:8082:30082"
+    nodeFilters: [server:0]
 options:
   k3d:
     wait: true
-    timeout: "180s"
+    timeout: "300s"
+  k3s:
+    extraArgs:
+      - arg: "--disable=traefik"
+        nodeFilters: [server:0]
+      - arg: "--disable=servicelb"
+        nodeFilters: [server:0]
+    nodeLabels:
+      - label: "green/protected=true"
+        nodeFilters: [server:0, agent:0]
   kubeconfig:
     updateDefaultKubeconfig: false
     switchCurrentContext: false

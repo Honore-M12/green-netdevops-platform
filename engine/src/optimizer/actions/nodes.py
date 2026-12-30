@@ -34,7 +34,16 @@ def _kube(*args):
         os.environ.get("KUBECONFIG", "~/.kube/green-netdevops.yaml")
     ).expanduser()
     return json.loads(
-        _run("kubectl", "--kubeconfig", str(config), "--context", "k3d-green", *args, "-o", "json")
+        _run(
+            "kubectl",
+            "--kubeconfig",
+            str(config),
+            "--context",
+            "k3d-green",
+            *args,
+            "-o",
+            "json",
+        )
     )
 
 
@@ -49,7 +58,10 @@ def _node(name):
 
 def _container(name):
     obj = json.loads(_run("docker", "inspect", "--type", "container", name))[0]
-    if obj["Name"] != f"/{name}" or obj["Config"]["Labels"].get("k3d.cluster") != "green":
+    if (
+        obj["Name"] != f"/{name}"
+        or obj["Config"]["Labels"].get("k3d.cluster") != "green"
+    ):
         raise NodeOperationError(f"Invalid k3d container identity: {name}")
     if obj["HostConfig"]["NanoCpus"] != 1_000_000_000:
         raise NodeOperationError(f"Invalid CPU limit: {name}")
@@ -62,7 +74,9 @@ def _assert_drained(name):
     obj = _node(name)
     if not obj["spec"].get("unschedulable"):
         raise NodeOperationError("Refusing to stop a schedulable node")
-    pods = _kube("get", "pods", "-A", "--field-selector", f"spec.nodeName={name}")["items"]
+    pods = _kube("get", "pods", "-A", "--field-selector", f"spec.nodeName={name}")[
+        "items"
+    ]
     for pod in pods:
         if pod["status"].get("phase") in {"Succeeded", "Failed"}:
             continue
@@ -72,7 +86,9 @@ def _assert_drained(name):
             for owner in meta.get("ownerReferences", [])
         )
         if not daemonset or meta.get("labels", {}).get("green/critical") == "true":
-            raise NodeOperationError(f"Node not fully drained: {meta['namespace']}/{meta['name']}")
+            raise NodeOperationError(
+                f"Node not fully drained: {meta['namespace']}/{meta['name']}"
+            )
 
 
 def stop_node(node_name: str) -> bool:
@@ -121,4 +137,6 @@ def start_node(node_name: str) -> bool:
             if _container(node_name)["Running"]:
                 return True
         time.sleep(2)
-    raise NodeOperationError(f"Node did not reach Ready with a fresh lease: {node_name}; {last_error}")
+    raise NodeOperationError(
+        f"Node did not reach Ready with a fresh lease: {node_name}; {last_error}"
+    )

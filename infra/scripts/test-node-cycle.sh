@@ -1,51 +1,50 @@
 #!/usr/bin/env bash
-set -euo pipefail
-cd "$(dirname "$0")/../.."
-export KUBECONFIG="$HOME/.kube/green-netdevops.yaml"
-export PYTHONPATH="engine/src"
+source "$(dirname "$0")/common.sh"
+require docker kubectl python3
+[[ "$(printenv E5_STANDALONE || true)" == 1 ]] || die "E5 requires an isolated environment before R3."
+lock_platform
+no_pending
+assert_cluster
 node=k3d-green-agent-2
-if [ "$(printenv E5_STANDALONE || true)" != 1 ]; then
-  echo "E5 requires an isolated lab before R3 integration. Set E5_STANDALONE=1 only for that case." >&2
-  exit 1
-fi
-if [ "$(kubectl get node "$node" -o jsonpath='{.spec.unschedulable}')" = true ]; then
-  echo "Node is already cordoned; check the current state first." >&2
-  exit 1
-fi
-kubectl get pods -A --field-selector "spec.nodeName=$node" -o json | python3 -c '
-import json, sys
-for pod in json.load(sys.stdin)["items"]:
-    meta = pod["metadata"]
-    daemon = any(r.get("kind") == "DaemonSet" for r in meta.get("ownerReferences", []))
-    if meta.get("labels", {}).get("green/critical") == "true" or (meta["namespace"] in ("kube-system", "monitoring") and not daemon):
-        raise SystemExit("Protected workload on candidate: " + meta["name"])
+[[ "$(k get node "$node" -o jsonpath='{.spec.unschedulable}')" != true ]] || die "Node already cordoned."
+k get pods -A --field-selector "spec.nodeName=$node" -o json | python3 -c '
+import json,sys
+for p in json.load(sys.stdin)["items"]:
+    m=p["metadata"]
+    ds=any(r.get("kind")=="DaemonSet" for r in m.get("ownerReferences", []))
+    if m.get("labels",{}).get("green/critical")=="true" or (m["namespace"] in ("kube-system","monitoring") and not ds):
+        raise SystemExit("Protected workload: "+m["name"])
 '
+export PYTHONPATH=engine/src
 recover() {
-  if docker start "$node" >/dev/null 2>&1 && kubectl wait --for=condition=Ready "node/$node" --timeout=180s; then
-    kubectl uncordon "$node" || true
+  if NODE="$node" python3 -c 'import os; from optimizer.actions.nodes import start_node; start_node(os.environ["NODE"])'; then
+    k uncordon "$node" || true
   else
-    echo "Recovery incomplete. Check the node with the team." >&2
+    echo "Recovery incomplete; inspect the node." >&2
   fi
 }
 trap recover EXIT
 trap 'exit 130' INT
+trap 'exit 143' TERM
 start=$SECONDS
-kubectl drain "$node" --ignore-daemonsets --delete-emptydir-data --timeout=120s
-kubectl -n apps rollout status deployment/web --timeout=180s
-kubectl -n apps rollout status deployment/api --timeout=180s
-kubectl -n apps rollout status deployment/db --timeout=180s
-echo "Drain and application readiness: $((SECONDS-start))s"
+k drain "$node" --ignore-daemonsets --delete-emptydir-data --timeout=120s
+wait_apps
+echo "Drain and workloads: $((SECONDS-start))s"
 start=$SECONDS
-python3 -c 'from optimizer.actions.nodes import stop_node; stop_node("k3d-green-agent-2")'
+NODE="$node" python3 -c 'import os; from optimizer.actions.nodes import stop_node; stop_node(os.environ["NODE"])'
+echo "Docker stop: $((SECONDS-start))s"
 while :; do
-  state="$(kubectl get node "$node" -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}')"
-  if [ "$state" = False ] || [ "$state" = Unknown ]; then break; fi
-  if (( SECONDS-start > 120 )); then echo "NotReady timeout" >&2; exit 1; fi
+  state="$(k get node "$node" -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}')"
+  [[ "$state" == False || "$state" == Unknown ]] && break
+  (( SECONDS-start < 120 )) || die "NotReady timeout."
   sleep 2
 done
 echo "Stop to NotReady: $((SECONDS-start))s"
 start=$SECONDS
-python3 -c 'from optimizer.actions.nodes import start_node; start_node("k3d-green-agent-2")'
-echo "Start to fresh Ready: $((SECONDS-start))s"
-kubectl uncordon "$node"
-trap - EXIT INT
+docker start "$node" >/dev/null
+echo "Docker start: $((SECONDS-start))s"
+NODE="$node" python3 -c 'import os; from optimizer.actions.nodes import start_node; start_node(os.environ["NODE"])'
+echo "Fresh Ready: $((SECONDS-start))s"
+k uncordon "$node"
+trap - EXIT INT TERM
+bash infra/scripts/test-infra.sh
