@@ -1,0 +1,23 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: green-rules
+  namespace: monitoring
+spec:
+  groups:
+    - name: green
+      interval: 15s
+      rules:
+        - record: green_node_active
+          expr: max by (node) (kube_node_status_condition{condition="Ready",status="true"})
+        - record: green_node_cpu_utilization
+          expr: |
+            sum by (node) (rate(container_cpu_usage_seconds_total{container!="",container!="POD"}[2m]))
+            /
+            sum by (node) (kube_node_status_allocatable{resource="cpu"})
+        - record: green_pod_cpu_usage_cores
+          expr: sum by (namespace, pod, node) (rate(container_cpu_usage_seconds_total{container!="",container!="POD"}[2m]))
+        - record: green_pod_cpu_request_cores
+          expr: |
+            sum by (namespace, pod, node) (kube_pod_container_resource_requests{resource="cpu"})
+            and on (namespace, pod) (kube_pod_status_phase{phase="Running"} == 1)
