@@ -1,0 +1,32 @@
+loop_interval_s: 30
+dry_run: true
+node_cpu_capacity: 1
+
+guards:
+  min_active_nodes: 2
+  protected_node_label: "green/protected=true"
+  protected_namespaces:
+    - kube-system
+    - monitoring
+  protected_pod_label: "green/critical=true"
+  stoppable_nodes:
+    - k3d-green-agent-2
+    - k3d-green-agent-1
+  action_cooldown_s: 120
+  drain_timeout_s: 120
+  stale_metric_s: 60
+
+rules:
+  consolidate_node:
+    projected_utilization_below: 0.60
+    for_s: 120
+
+  restore_node:
+    utilization_above: 0.75
+    for_s: 60
+
+  rightsize_pod:
+    usage_to_request_ratio_below: 0.3
+    for_s: 300
+    new_request: "p95 sur 10 min x 1.5, minimum 50m"
+    cooldown_s: 600
