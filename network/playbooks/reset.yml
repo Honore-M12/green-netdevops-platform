@@ -1,0 +1,15 @@
+---
+- name: Reset contracted lab interface(s)
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Execute and verify the real interface operation
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - "{{ playbook_dir }}/link_control.py"
+          - reset
+          - "{{ green_link_id }}"
+      register: green_result
+      changed_when: (green_result.stdout | from_json).changed | bool

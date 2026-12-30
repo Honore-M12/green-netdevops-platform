@@ -1,0 +1,78 @@
+name: green-net
+mgmt:
+  network: green-net-mgmt
+  ipv4-subnet: 172.30.240.0/24
+topology:
+  nodes:
+    r1:
+      kind: frr
+      image: quay.io/frrouting/frr:containerlab-10.7.1
+      daemons:
+      - ospfd
+      startup-config: configs/r1.conf
+    r2:
+      kind: frr
+      image: quay.io/frrouting/frr:containerlab-10.7.1
+      daemons:
+      - ospfd
+      startup-config: configs/r2.conf
+    r3:
+      kind: frr
+      image: quay.io/frrouting/frr:containerlab-10.7.1
+      daemons:
+      - ospfd
+      startup-config: configs/r3.conf
+    k3d-green-server-0:
+      kind: linux
+      image: green-network-client:local
+      exec:
+      - ip link set eth1 up
+      - ip addr add 10.50.1.2/30 dev eth1
+      - ip route add 10.50.0.0/16 via 10.50.1.1 dev eth1
+      - iperf3 -s -D -B 10.50.1.2 -p 5201
+      - iperf3 -s -D -B 10.50.1.2 -p 5202
+      - iperf3 -s -D -B 10.50.1.2 -p 5203
+    k3d-green-agent-0:
+      kind: linux
+      image: green-network-client:local
+      exec:
+      - ip link set eth1 up
+      - ip addr add 10.50.2.2/30 dev eth1
+      - ip route add 10.50.0.0/16 via 10.50.2.1 dev eth1
+      - iperf3 -s -D -B 10.50.2.2 -p 5204
+    k3d-green-agent-1:
+      kind: linux
+      image: green-network-client:local
+      exec:
+      - ip link set eth1 up
+      - ip addr add 10.50.3.2/30 dev eth1
+      - ip route add 10.50.0.0/16 via 10.50.3.1 dev eth1
+    k3d-green-agent-2:
+      kind: linux
+      image: green-network-client:local
+      exec:
+      - ip link set eth1 up
+      - ip addr add 10.50.4.2/30 dev eth1
+      - ip route add 10.50.0.0/16 via 10.50.4.1 dev eth1
+  links:
+  - endpoints:
+    - r1:eth1
+    - k3d-green-server-0:eth1
+  - endpoints:
+    - r1:eth2
+    - k3d-green-agent-0:eth1
+  - endpoints:
+    - r2:eth1
+    - k3d-green-agent-1:eth1
+  - endpoints:
+    - r3:eth1
+    - k3d-green-agent-2:eth1
+  - endpoints:
+    - r1:eth3
+    - r2:eth2
+  - endpoints:
+    - r1:eth4
+    - r3:eth2
+  - endpoints:
+    - r2:eth3
+    - r3:eth3
