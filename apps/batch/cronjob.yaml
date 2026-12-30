@@ -27,6 +27,7 @@ spec:
           restartPolicy: Never
           containers:
             - name: stress
+              workingDir: /tmp
               image: green-batch:local
               imagePullPolicy: IfNotPresent
               args: ["--cpu", "1", "--timeout", "120s", "--metrics-brief"]

@@ -41,7 +41,11 @@ class WorkHandler(BaseHTTPRequestHandler):
                 acc = (acc * 31 + i) % 1_000_003
         self.respond(
             200,
-            {"status": "ok", "cpu_ms": (time.thread_time_ns() - start) / 1e6, "value": acc},
+            {
+                "status": "ok",
+                "cpu_ms": (time.thread_time_ns() - start) / 1e6,
+                "value": acc,
+            },
         )
 
     def log_message(self, *_args):

@@ -487,7 +487,6 @@ class WorkloadOperations:
             plan.name,
             plan.namespace,
             patch,
-            _content_type="application/json-patch+json",
         )
 
         self._verify_template(patched, plan)

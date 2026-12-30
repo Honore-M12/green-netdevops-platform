@@ -21,18 +21,14 @@ def _authorize(name):
 
 def _run(*args, timeout=15):
     try:
-        command = subprocess.run(
-            args, check=True, capture_output=True, text=True, timeout=timeout
-        )
+        command = subprocess.run(args, check=True, capture_output=True, text=True, timeout=timeout)
         return command.stdout
     except (OSError, subprocess.SubprocessError) as exc:
         raise NodeOperationError(f"{args[0]} operation failed: {exc}") from exc
 
 
 def _kube(*args):
-    config = Path(
-        os.environ.get("KUBECONFIG", "~/.kube/green-netdevops.yaml")
-    ).expanduser()
+    config = Path(os.environ.get("KUBECONFIG", "~/.kube/green-netdevops.yaml")).expanduser()
     return json.loads(
         _run("kubectl", "--kubeconfig", str(config), "--context", "k3d-green", *args, "-o", "json")
     )
@@ -121,4 +117,6 @@ def start_node(node_name: str) -> bool:
             if _container(node_name)["Running"]:
                 return True
         time.sleep(2)
-    raise NodeOperationError(f"Node did not reach Ready with a fresh lease: {node_name}; {last_error}")
+    raise NodeOperationError(
+        f"Node did not reach Ready with a fresh lease: {node_name}; {last_error}"
+    )

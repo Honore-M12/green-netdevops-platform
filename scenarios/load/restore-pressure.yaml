@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: restore-pressure
+  namespace: apps
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: restore-pressure
+  template:
+    metadata:
+      labels:
+        app: restore-pressure
+    spec:
+      terminationGracePeriodSeconds: 5
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app: restore-pressure
+              topologyKey: kubernetes.io/hostname
+      containers:
+        - name: stress
+          workingDir: /tmp
+          image: green-batch:local
+          imagePullPolicy: IfNotPresent
+          args:
+            - "--cpu"
+            - "1"
+            - "--cpu-load"
+            - "60"
+            - "--timeout"
+            - "900s"
+            - "--metrics-brief"
+          resources:
+            requests:
+              cpu: 650m
+              memory: 32Mi
+            limits:
+              cpu: "1"
+              memory: 128Mi

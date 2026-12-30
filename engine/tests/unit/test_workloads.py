@@ -263,9 +263,17 @@ def test_patch_only_changes_cpu_request(platform):
 
         return workload
 
-    operations.apps.patch_namespaced_deployment.side_effect = apply_patch
+    from kubernetes.client import ApiClient, AppsV1Api
 
-    operations.patch_and_verify(plan)
+    with ApiClient() as api_client:
+        api_client.call_api = Mock(side_effect=apply_patch)
+
+        operations.apps.patch_namespaced_deployment = Mock(
+            wraps=AppsV1Api(api_client).patch_namespaced_deployment
+        )
+
+        operations.patch_and_verify(plan)
+        api_client.call_api.assert_called_once()
 
     call = operations.apps.patch_namespaced_deployment.call_args
 
