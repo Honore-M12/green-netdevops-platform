@@ -1,0 +1,15 @@
+---
+- name: Enable network link
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: true
+
+  vars_files:
+    - vars/links.yml
+
+  tasks:
+    - name: Enable selected network interface
+      ansible.builtin.import_tasks: tasks/manage_link.yml
+      vars:
+        desired_state: up

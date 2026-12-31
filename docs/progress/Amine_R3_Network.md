@@ -67,3 +67,50 @@ Aucun blocage pour le développement individuel.
 
 R3-T03 - Automatisation des actions disable,
 enable et verify avec Ansible.
+
+---
+
+## Jalon 2 - R3-T03 Automatisation Ansible
+
+Date : 31/12/2026
+
+Branche : feature/network
+
+Commit précédent : 0035b8f
+
+### Travail réalisé
+
+- Installation et configuration d'Ansible.
+- Communication locale entre Ansible et Docker.
+- Création du fichier de correspondance des liens.
+- Développement du Playbook verify.yml.
+- Développement du Playbook disable.yml.
+- Développement du Playbook enable.yml.
+- Mutualisation des tâches dans manage_link.yml.
+- Implémentation des contrôles de protection.
+- Implémentation de l'idempotence.
+- Vérification automatique de l'état des interfaces.
+
+### Tests validés
+
+| Test | Résultat |
+|------|----------|
+| Communication Ansible-Docker | Réussi |
+| Validation syntaxique | Réussie |
+| Lecture de l'état DOWN | Réussie |
+| Lecture de l'état UP | Réussie |
+| Première désactivation | changed=1 |
+| Deuxième désactivation | changed=0 |
+| Première activation | changed=1 |
+| Deuxième activation | changed=0 |
+| Connectivité restaurée | 0 % de perte |
+
+### Validation restante
+
+- Refus de désactivation des liens protégés.
+- Gestion des identifiants inconnus ou absents.
+- Validation sur le troisième routeur.
+
+### Prochaine étape
+
+R3-T04 - Développement de l'API REST avec FastAPI.
