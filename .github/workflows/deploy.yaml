@@ -1,0 +1,9 @@
+name: Reference deployment
+on:
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: [self-hosted, green-reference]
+    steps:
+      - uses: actions/checkout@v4
+      - run: make deploy

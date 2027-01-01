@@ -77,3 +77,8 @@ See docs/git-workflow.md for more information.
 ## Project status
 
 Under development.
+
+## R1 infrastructure
+
+See [infra/README.md](infra/README.md) for local commands, integration
+dependencies and remaining validation.

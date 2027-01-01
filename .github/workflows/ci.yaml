@@ -1,0 +1,33 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install ruff PyYAML
+      - name: Install engine development dependencies
+        run: |
+          if [ -f engine/src/optimizer/main.py ]; then
+            test -f engine/pyproject.toml
+            python -m pip install -e 'engine[dev]'
+          fi
+      - run: ruff check infra/tests apps/api engine/src/optimizer/actions/nodes.py
+      - run: ruff format --check infra/tests apps/api engine/src/optimizer/actions/nodes.py
+      - name: Engine checks
+        run: |
+          if [ -f engine/src/optimizer/main.py ]; then
+            ruff check engine
+            ruff format --check engine
+            python -m pytest engine/tests -q
+          fi
+      - run: python -m unittest discover -s infra/tests -v
+      - run: docker build -t green-api:ci apps/api
+      - run: docker build -t green-batch:ci apps/batch
+      - name: Check Bash and YAML syntax
+        run: |
+          for file in infra/scripts/*.sh; do bash -n "$file"; done
+          python -c 'import pathlib,yaml; [list(yaml.safe_load_all(p.read_text())) for root in ("infra","apps",".github/workflows") for p in pathlib.Path(root).rglob("*.yaml")]'
