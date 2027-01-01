@@ -114,3 +114,75 @@ Commit précédent : 0035b8f
 ### Prochaine étape
 
 R3-T04 - Développement de l'API REST avec FastAPI.
+
+---
+
+## Jalon 3 - R3-T04 API REST FastAPI
+
+Date : 01/01/2027
+
+Branche : feature/network
+
+Commit précédent : a0d994d
+
+### Objectif
+
+Développer une API REST permettant au moteur R4
+de consulter et de contrôler les liens réseau.
+
+### Travaux réalisés
+
+- Création de l'environnement virtuel Python.
+- Installation de FastAPI et Uvicorn.
+- Intégration des playbooks Ansible.
+- Développement des six endpoints REST.
+- Gestion des erreurs HTTP.
+- Protection des liens critiques.
+- Vérification des états réels des interfaces.
+- Implémentation du RESET parallèle.
+- Développement des tests automatisés Pytest.
+- Documentation technique.
+
+### Résultats expérimentaux
+
+| Test | Résultat |
+|------|----------|
+| GET /health | HTTP 200 |
+| GET /links | 1,983 s |
+| Désactivation LINK-A1 | DOWN |
+| Réactivation LINK-A1 | UP |
+| Protection LINK-S0 | HTTP 403 |
+| Protection LINK-A0 | HTTP 403 |
+| Identifiant inconnu | HTTP 404 |
+| Premier RESET | 2,696 s |
+| Deuxième RESET | 2,626 s |
+| Temps moyen RESET | 2,661 s |
+| Connectivité restaurée | 0 % de perte |
+| Tests Pytest | 12/12 réussis |
+| Durée des tests | 0,25 s |
+
+### Validation
+
+Les opérations réseau ont été vérifiées sur les interfaces
+réelles des routeurs FRR conteneurisés.
+
+Les tests automatisés utilisent des réponses Ansible simulées.
+
+Les deux mesures RESET respectent l'objectif de 5 secondes.
+
+### Limites actuelles
+
+- Deux routeurs FRR déployés.
+- Trois liens actifs.
+- LINK-A2 réservé à la prochaine extension.
+- Nœuds Kubernetes simulés avec Alpine.
+- Intégration avec R4 à valider.
+- Code HTTP 403 à confirmer avec R4.
+
+### Prochaines étapes
+
+- Validation E4 et E6.
+- Extension de la topologie à trois routeurs.
+- R3-T05 Exporter Prometheus.
+- R3-T06 Générateur de trafic iPerf3.
+- R3-T07 Tests et démonstration.
