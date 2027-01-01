@@ -18,11 +18,21 @@ for node in get("get", "nodes")["items"]:
     assert state["State"]["Running"], name
     assert state["HostConfig"]["NanoCpus"] == 1_000_000_000, name
     assert state["HostConfig"]["Memory"] == 2_147_483_648, name
+    assert state["HostConfig"]["MemorySwap"] == 2_147_483_648, name
 for kind, name, count in [("deployment", "web", 3), ("deployment", "api", 3), ("statefulset", "db", 1)]:
     spec = get("-n", "apps", "get", kind, name)["spec"]
     assert spec["replicas"] == count, name
     assert spec["template"]["spec"]["containers"][0]["resources"]["requests"]["cpu"] == "500m", name
 assert get("-n", "apps", "get", "cronjob", "batch")["spec"]["suspend"]
+for pod in get("get", "pods", "-A")["items"]:
+    meta = pod["metadata"]
+    if pod.get("status", {}).get("phase") in {"Succeeded", "Failed"}:
+        continue
+    critical = meta.get("labels", {}).get("green/critical") == "true"
+    system = meta["namespace"] in {"kube-system", "monitoring"}
+    daemon = any(owner.get("kind") == "DaemonSet" for owner in meta.get("ownerReferences", []))
+    if critical or (system and not daemon):
+        assert pod["spec"].get("nodeName") in protected, (meta["namespace"], meta["name"])
 print("Infrastructure inventory and requests OK")
 PY
 curl --fail --silent --show-error --max-time 10 http://127.0.0.1:8081/ -o /dev/null

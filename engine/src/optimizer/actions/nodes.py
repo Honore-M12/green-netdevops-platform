@@ -21,18 +21,14 @@ def _authorize(name):
 
 def _run(*args, timeout=15):
     try:
-        command = subprocess.run(
-            args, check=True, capture_output=True, text=True, timeout=timeout
-        )
+        command = subprocess.run(args, check=True, capture_output=True, text=True, timeout=timeout)
         return command.stdout
     except (OSError, subprocess.SubprocessError) as exc:
         raise NodeOperationError(f"{args[0]} operation failed: {exc}") from exc
 
 
 def _kube(*args):
-    config = Path(
-        os.environ.get("KUBECONFIG", "~/.kube/green-netdevops.yaml")
-    ).expanduser()
+    config = Path(os.environ.get("KUBECONFIG", "~/.kube/green-netdevops.yaml")).expanduser()
     return json.loads(
         _run(
             "kubectl",
@@ -58,10 +54,7 @@ def _node(name):
 
 def _container(name):
     obj = json.loads(_run("docker", "inspect", "--type", "container", name))[0]
-    if (
-        obj["Name"] != f"/{name}"
-        or obj["Config"]["Labels"].get("k3d.cluster") != "green"
-    ):
+    if obj["Name"] != f"/{name}" or obj["Config"]["Labels"].get("k3d.cluster") != "green":
         raise NodeOperationError(f"Invalid k3d container identity: {name}")
     if obj["HostConfig"]["NanoCpus"] != 1_000_000_000:
         raise NodeOperationError(f"Invalid CPU limit: {name}")
@@ -74,9 +67,7 @@ def _assert_drained(name):
     obj = _node(name)
     if not obj["spec"].get("unschedulable"):
         raise NodeOperationError("Refusing to stop a schedulable node")
-    pods = _kube("get", "pods", "-A", "--field-selector", f"spec.nodeName={name}")[
-        "items"
-    ]
+    pods = _kube("get", "pods", "-A", "--field-selector", f"spec.nodeName={name}")["items"]
     for pod in pods:
         if pod["status"].get("phase") in {"Succeeded", "Failed"}:
             continue
@@ -86,9 +77,7 @@ def _assert_drained(name):
             for owner in meta.get("ownerReferences", [])
         )
         if not daemonset or meta.get("labels", {}).get("green/critical") == "true":
-            raise NodeOperationError(
-                f"Node not fully drained: {meta['namespace']}/{meta['name']}"
-            )
+            raise NodeOperationError(f"Node not fully drained: {meta['namespace']}/{meta['name']}")
 
 
 def stop_node(node_name: str) -> bool:

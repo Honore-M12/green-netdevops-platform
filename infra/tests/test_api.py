@@ -33,7 +33,14 @@ class ApiTests(unittest.TestCase):
 
     def test_work(self):
         with urlopen(self.base + "/work?ms=20", timeout=5) as response:
-            self.assertGreaterEqual(json.load(response)["cpu_ms"], 20)
+            result = json.load(response)
+            self.assertEqual(result["status"], "ok")
+            self.assertGreaterEqual(result["cpu_ms"], 20)
+            self.assertIsInstance(result["value"], int)
+
+    def test_default_duration(self):
+        with urlopen(self.base + "/work", timeout=5) as response:
+            self.assertGreaterEqual(json.load(response)["cpu_ms"], 50)
 
     def test_invalid_duration(self):
         for query in ("ms=bad", "ms=", "ms=0", "ms=501", "ms=1&ms=2"):

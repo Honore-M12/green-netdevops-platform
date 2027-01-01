@@ -29,9 +29,7 @@ class NodeTests(unittest.TestCase):
 
     def test_stop_verifies_docker_state(self):
         with (
-            patch.object(
-                nodes, "_container", side_effect=[{"Running": True}, {"Running": False}]
-            ),
+            patch.object(nodes, "_container", side_effect=[{"Running": True}, {"Running": False}]),
             patch.object(nodes, "_assert_drained"),
             patch.object(nodes, "_run") as run,
         ):
@@ -42,9 +40,7 @@ class NodeTests(unittest.TestCase):
         with (
             patch.object(nodes, "_container", return_value={"Running": True}),
             patch.object(nodes, "_assert_drained"),
-            patch.object(
-                nodes, "_run", side_effect=nodes.NodeOperationError("Docker failed")
-            ),
+            patch.object(nodes, "_run", side_effect=nodes.NodeOperationError("Docker failed")),
         ):
             with self.assertRaises(nodes.NodeOperationError):
                 nodes.stop_node("k3d-green-agent-1")
@@ -65,9 +61,7 @@ class NodeTests(unittest.TestCase):
         stale = {"spec": {"renewTime": "2026-12-01T00:00:00Z"}}
         fresh = {"spec": {"renewTime": "2026-12-01T00:00:20Z"}}
         with (
-            patch.object(
-                nodes, "_container", side_effect=[{"Running": False}, running, running]
-            ),
+            patch.object(nodes, "_container", side_effect=[{"Running": False}, running, running]),
             patch.object(nodes, "_node", return_value=ready),
             patch.object(nodes, "_kube", side_effect=[stale, fresh]),
             patch.object(nodes, "_run") as run,

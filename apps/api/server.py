@@ -39,9 +39,9 @@ class Handler(BaseHTTPRequestHandler):
         value = 1
         while time.thread_time_ns() < end:
             for i in range(256):
-                value = (value * 17 + i) % 1_000_003
+                value = (value * 31 + i) % 1_000_003
         self.reply(
-            200, {"status": "ok", "cpu_ms": (time.thread_time_ns() - start) / 1e6}
+            200, {"status": "ok", "cpu_ms": (time.thread_time_ns() - start) / 1e6, "value": value}
         )
 
     def log_message(self, *_args):
