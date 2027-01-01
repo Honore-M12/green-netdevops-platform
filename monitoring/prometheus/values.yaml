@@ -1,5 +1,0 @@
-prometheus:
-  prometheusSpec:
-    scrapeInterval: 15s
-    serviceMonitorSelectorNilUsesHelmValues: false
-    ruleSelectorNilUsesHelmValues: false
