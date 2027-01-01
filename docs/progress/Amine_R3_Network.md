@@ -551,3 +551,67 @@ sont opérationnelles dans le laboratoire EC2.
 - Intégrer l'API au moteur d'optimisation R4.
 - Valider les résultats énergétiques collectifs.
 - Enregistrer la vidéo de secours après intégration.
+
+---
+
+## Jalon 9 - Intégration entre R3 et R4
+
+Date : 01/01/2027
+
+Branche : feature/network
+
+Commit précédent : dfa4cb6
+
+### Objectif
+
+Valider la communication entre le client réseau
+du moteur d'optimisation R4 et l'API REST R3.
+
+### Méthodologie
+
+- Extraction du code de la branche feature/engine.
+- Création d'un environnement Python indépendant.
+- Utilisation du véritable NetworkClient de R4.
+- Validation initiale en mode dry-run.
+- Validation des commandes actives.
+- Vérification des interfaces Linux.
+
+### Résultats en lecture seule
+
+- Connexion à FastAPI réussie.
+- Découverte des quatre liens.
+- Correspondance des routeurs et interfaces.
+- Validation des identifiants.
+- Protection des liens critiques.
+- Blocage des modifications en mode dry-run.
+- 8 tests réussis sur 8.
+
+### Résultats des commandes actives
+
+| Action | Temps |
+|--------|-------|
+| Désactivation | 1,210 s |
+| Deuxième désactivation | 1,031 s |
+| Réactivation | 1,234 s |
+| Deuxième réactivation | 1,017 s |
+
+### Bilan
+
+- 8 tests actifs réussis sur 8.
+- Temps moyen des actions de 1,123 seconde.
+- Idempotence confirmée.
+- Correspondance entre les états API et Linux.
+- Maintien des autres interfaces opérationnelles.
+- Restauration avec 0 % de perte ICMP.
+
+### Limites
+
+Le client réseau réel de R4 a été testé sur EC2.
+La boucle complète de décision automatique reste
+à valider avec la plateforme collective.
+
+### Prochaines étapes
+
+- Intégration avec les scripts de démarrage R1.
+- Raccordement au Prometheus de R2.
+- Intégration avec le cluster Kubernetes commun.

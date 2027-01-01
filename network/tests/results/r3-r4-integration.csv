@@ -1,0 +1,5 @@
+operation,link_id,expected_status,actual_status,duration_seconds,result
+DISABLE,LINK-A2,down,down,1.210,PASS
+DISABLE_AGAIN,LINK-A2,down,down,1.031,PASS
+ENABLE,LINK-A2,up,up,1.234,PASS
+ENABLE_AGAIN,LINK-A2,up,up,1.017,PASS
