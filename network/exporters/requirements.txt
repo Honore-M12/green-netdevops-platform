@@ -1,0 +1,4 @@
+fastapi==0.170.9
+prometheus_client==0.27.0
+PyYAML==6.0.5
+uvicorn==0.58.0

@@ -296,3 +296,76 @@ Le routage de bout en bout reste à vérifier.
 - R3-T05 - Exporter Prometheus.
 - R3-T06 - Génération de trafic iPerf3.
 - R3-T07 - Tests d'intégration et démonstration.
+
+---
+
+## Jalon 6 - R3-T05 Exporter Prometheus
+
+Date : 01/01/2027
+
+Branche : feature/network
+
+Commit précédent : e0845e0
+
+### Objectif
+
+Développer un exporter Prometheus permettant
+la supervision des interfaces réseau du laboratoire
+et la transmission des métriques nécessaires
+au moteur d'optimisation énergétique.
+
+### Travaux réalisés
+
+- Développement d'un exporter Python.
+- Intégration de Prometheus Client.
+- Collecte des compteurs RX et TX.
+- Lecture de l'état opérationnel des interfaces.
+- Calcul du débit réseau en octets par seconde.
+- Réutilisation du mapping Ansible.
+- Gestion des erreurs de collecte.
+- Exposition des métriques sur le port 9108.
+- Développement des tests unitaires.
+- Automatisation des tests d'intégration.
+
+### Métriques exposées
+
+- network_interface_status
+- network_interface_bytes_per_second
+
+### Résultats expérimentaux
+
+| Test | Résultat |
+|------|----------|
+| Interfaces supervisées | 4/4 |
+| Détection du trafic ICMP | Validée |
+| Débit observé sur LINK-A2 | 689,08 octets/s |
+| Détection de la désactivation | Validée |
+| Détection de la réactivation | Validée |
+| Perte sur les liens maintenus | 0 % |
+| Restauration du réseau | Validée |
+| Test d'intégration automatisé | Réussi |
+
+### Validation dynamique
+
+Une désactivation de LINK-A2 a été exécutée via
+FastAPI et Ansible.
+
+L'exporter a détecté la transition de 1 à 0.
+
+Les trois autres interfaces sont restées opérationnelles.
+
+Après réactivation de LINK-A2, la métrique
+est revenue à 1 et la connectivité a été restaurée.
+
+### Intégration collective
+
+L'exporter est disponible localement sur le port 9108.
+
+La connexion avec Prometheus de R2 et l'exploitation
+des métriques par le moteur R4 restent à valider
+sur la plateforme commune.
+
+### Prochaines étapes
+
+- R3-T06 - Génération de trafic iPerf3.
+- R3-T07 - Tests d'intégration et démonstration.
