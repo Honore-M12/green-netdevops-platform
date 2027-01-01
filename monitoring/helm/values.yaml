@@ -1,0 +1,156 @@
+# kube-prometheus-stack 82.0.0, sized for the four-node k3d laptop lab.
+fullnameOverride: green-monitoring
+defaultRules:
+  create: false
+kubeApiServer:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeEtcd:
+  enabled: false
+kubeProxy:
+  enabled: false
+coreDns:
+  enabled: false
+kubeDns:
+  enabled: false
+# A single explicit cAdvisor scrape job guarantees the node label.
+kubelet:
+  enabled: false
+prometheusOperator:
+  nodeSelector:
+    green/protected: "true"
+    kubernetes.io/hostname: k3d-green-server-0
+  admissionWebhooks:
+    patch:
+      nodeSelector:
+        green/protected: "true"
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi
+prometheus:
+  service:
+    type: NodePort
+    nodePort: 30090
+  prometheusSpec:
+    replicas: 1
+    retention: 7d
+    retentionSize: 1GB
+    scrapeInterval: 15s
+    evaluationInterval: 15s
+    scrapeTimeout: 10s
+    nodeSelector:
+      green/protected: "true"
+      kubernetes.io/hostname: k3d-green-agent-0
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 750m
+        memory: 768Mi
+    ruleSelector:
+      matchLabels:
+        release: kube-prometheus-stack
+    additionalScrapeConfigs:
+      - job_name: green-cadvisor
+        scheme: https
+        metrics_path: /metrics/cadvisor
+        bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+        tls_config:
+          # K3s kubelets use independent certificates on this isolated lab.
+          insecure_skip_verify: true
+        kubernetes_sd_configs:
+          - role: node
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_node_name]
+            target_label: node
+        metric_relabel_configs:
+          - source_labels: [__name__]
+            regex: container_cpu_usage_seconds_total
+            action: keep
+      - job_name: green-ksm
+        static_configs:
+          - targets: ["green-kube-state-metrics.monitoring.svc.cluster.local:8080"]
+        metric_relabel_configs:
+          - source_labels: [__name__]
+            regex: 'kube_node_status_condition|kube_pod_info|kube_pod_status_phase|kube_pod_container_resource_requests|kube_pod_owner'
+            action: keep
+      - job_name: green-network
+        static_configs:
+          - targets: ["host.k3d.internal:9108"]
+      - job_name: green-optimizer
+        static_configs:
+          - targets: ["host.k3d.internal:8000"]
+      - job_name: green-rapl
+        static_configs:
+          - targets: ["host.k3d.internal:9109"]
+alertmanager:
+  enabled: true
+  alertmanagerSpec:
+    replicas: 1
+    nodeSelector:
+      green/protected: "true"
+    resources:
+      requests:
+        cpu: 25m
+        memory: 32Mi
+      limits:
+        cpu: 150m
+        memory: 128Mi
+grafana:
+  enabled: true
+  defaultDashboardsEnabled: false
+  nodeSelector:
+    green/protected: "true"
+    kubernetes.io/hostname: k3d-green-server-0
+  service:
+    type: NodePort
+    nodePort: 30300
+  persistence:
+    enabled: false
+  sidecar:
+    dashboards:
+      enabled: true
+      searchNamespace: monitoring
+    datasources:
+      enabled: true
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 384Mi
+kube-state-metrics:
+  fullnameOverride: green-kube-state-metrics
+  nodeSelector:
+    green/protected: "true"
+  prometheus:
+    monitor:
+      enabled: false
+  resources:
+    requests:
+      cpu: 25m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 192Mi
+prometheus-node-exporter:
+  enabled: true
+  hostRootFsMount:
+    enabled: false
+  # Host CPU counters can reflect the laptop; not used for model CPU.
+  resources:
+    requests:
+      cpu: 10m
+      memory: 16Mi
+    limits:
+      cpu: 100m
+      memory: 64Mi

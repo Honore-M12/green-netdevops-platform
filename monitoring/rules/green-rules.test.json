@@ -1,0 +1,958 @@
+{
+  "rule_files": [
+    "/prometheus/.green-rule-check/green-netdevops-rules.json"
+  ],
+  "evaluation_interval": "15s",
+  "fuzzy_compare": true,
+  "tests": [
+    {
+      "interval": "15s",
+      "input_series": [
+        {
+          "series": "up{job=\"green-ksm\",instance=\"ksm\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "up{job=\"green-network\",instance=\"network\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_node_status_condition{job=\"green-ksm\",node=\"k3d-green-server-0\",condition=\"Ready\",status=\"true\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "up{job=\"green-cadvisor\",node=\"k3d-green-server-0\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "container_cpu_usage_seconds_total{job=\"green-cadvisor\",node=\"k3d-green-server-0\",namespace=\"apps\",pod=\"web-0\",container=\"web\",id=\"/web-0\"}",
+          "values": "0+1.5x12"
+        },
+        {
+          "series": "kube_pod_info{job=\"green-ksm\",node=\"k3d-green-server-0\",namespace=\"apps\",pod=\"web-0\",uid=\"u0\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_status_phase{job=\"green-ksm\",namespace=\"apps\",pod=\"web-0\",uid=\"u0\",phase=\"Running\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_container_resource_requests{job=\"green-ksm\",node=\"k3d-green-server-0\",namespace=\"apps\",pod=\"web-0\",container=\"web\",uid=\"u0\",resource=\"cpu\",unit=\"core\"}",
+          "values": "0.5+0x12"
+        },
+        {
+          "series": "network_interface_status{job=\"green-network\",link_id=\"LINK-S0\",node=\"k3d-green-server-0\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_node_status_condition{job=\"green-ksm\",node=\"k3d-green-agent-0\",condition=\"Ready\",status=\"true\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "up{job=\"green-cadvisor\",node=\"k3d-green-agent-0\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "container_cpu_usage_seconds_total{job=\"green-cadvisor\",node=\"k3d-green-agent-0\",namespace=\"apps\",pod=\"web-1\",container=\"web\",id=\"/web-1\"}",
+          "values": "0+1.5x12"
+        },
+        {
+          "series": "kube_pod_info{job=\"green-ksm\",node=\"k3d-green-agent-0\",namespace=\"apps\",pod=\"web-1\",uid=\"u1\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_status_phase{job=\"green-ksm\",namespace=\"apps\",pod=\"web-1\",uid=\"u1\",phase=\"Running\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_container_resource_requests{job=\"green-ksm\",node=\"k3d-green-agent-0\",namespace=\"apps\",pod=\"web-1\",container=\"web\",uid=\"u1\",resource=\"cpu\",unit=\"core\"}",
+          "values": "0.5+0x12"
+        },
+        {
+          "series": "network_interface_status{job=\"green-network\",link_id=\"LINK-A0\",node=\"k3d-green-agent-0\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_node_status_condition{job=\"green-ksm\",node=\"k3d-green-agent-1\",condition=\"Ready\",status=\"true\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "up{job=\"green-cadvisor\",node=\"k3d-green-agent-1\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "container_cpu_usage_seconds_total{job=\"green-cadvisor\",node=\"k3d-green-agent-1\",namespace=\"apps\",pod=\"web-2\",container=\"web\",id=\"/web-2\"}",
+          "values": "0+1.5x12"
+        },
+        {
+          "series": "kube_pod_info{job=\"green-ksm\",node=\"k3d-green-agent-1\",namespace=\"apps\",pod=\"web-2\",uid=\"u2\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_status_phase{job=\"green-ksm\",namespace=\"apps\",pod=\"web-2\",uid=\"u2\",phase=\"Running\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_container_resource_requests{job=\"green-ksm\",node=\"k3d-green-agent-1\",namespace=\"apps\",pod=\"web-2\",container=\"web\",uid=\"u2\",resource=\"cpu\",unit=\"core\"}",
+          "values": "0.5+0x12"
+        },
+        {
+          "series": "network_interface_status{job=\"green-network\",link_id=\"LINK-A1\",node=\"k3d-green-agent-1\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_node_status_condition{job=\"green-ksm\",node=\"k3d-green-agent-2\",condition=\"Ready\",status=\"true\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "up{job=\"green-cadvisor\",node=\"k3d-green-agent-2\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "container_cpu_usage_seconds_total{job=\"green-cadvisor\",node=\"k3d-green-agent-2\",namespace=\"apps\",pod=\"web-3\",container=\"web\",id=\"/web-3\"}",
+          "values": "0+1.5x12"
+        },
+        {
+          "series": "kube_pod_info{job=\"green-ksm\",node=\"k3d-green-agent-2\",namespace=\"apps\",pod=\"web-3\",uid=\"u3\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_status_phase{job=\"green-ksm\",namespace=\"apps\",pod=\"web-3\",uid=\"u3\",phase=\"Running\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_container_resource_requests{job=\"green-ksm\",node=\"k3d-green-agent-2\",namespace=\"apps\",pod=\"web-3\",container=\"web\",uid=\"u3\",resource=\"cpu\",unit=\"core\"}",
+          "values": "0.5+0x12"
+        },
+        {
+          "series": "network_interface_status{job=\"green-network\",link_id=\"LINK-A2\",node=\"k3d-green-agent-2\"}",
+          "values": "1+0x12"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "sum(green_node_active)",
+          "eval_time": "2m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 4
+            }
+          ]
+        },
+        {
+          "expr": "sum(green_node_power_watts)",
+          "eval_time": "2m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 240
+            }
+          ]
+        },
+        {
+          "expr": "green_pod_cpu_request_cores{pod=\"web-0\"}",
+          "eval_time": "2m",
+          "exp_samples": [
+            {
+              "labels": "green_pod_cpu_request_cores{namespace=\"apps\",node=\"k3d-green-server-0\",pod=\"web-0\"}",
+              "value": 0.5
+            }
+          ]
+        },
+        {
+          "expr": "green_pod_cpu_usage_cores{pod=\"web-0\"}",
+          "eval_time": "2m",
+          "exp_samples": [
+            {
+              "labels": "green_pod_cpu_usage_cores{namespace=\"apps\",node=\"k3d-green-server-0\",pod=\"web-0\"}",
+              "value": 0.1
+            }
+          ]
+        },
+        {
+          "expr": "green_total_power_watts",
+          "eval_time": "2m",
+          "exp_samples": [
+            {
+              "labels": "green_total_power_watts{}",
+              "value": 248
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "interval": "15s",
+      "input_series": [
+        {
+          "series": "up{job=\"green-ksm\",instance=\"ksm\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "up{job=\"green-network\",instance=\"network\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_node_status_condition{job=\"green-ksm\",node=\"k3d-green-server-0\",condition=\"Ready\",status=\"true\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "up{job=\"green-cadvisor\",node=\"k3d-green-server-0\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "container_cpu_usage_seconds_total{job=\"green-cadvisor\",node=\"k3d-green-server-0\",namespace=\"apps\",pod=\"web-0\",container=\"web\",id=\"/web-0\"}",
+          "values": "0+1.5x12"
+        },
+        {
+          "series": "kube_pod_info{job=\"green-ksm\",node=\"k3d-green-server-0\",namespace=\"apps\",pod=\"web-0\",uid=\"u0\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_status_phase{job=\"green-ksm\",namespace=\"apps\",pod=\"web-0\",uid=\"u0\",phase=\"Running\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_container_resource_requests{job=\"green-ksm\",node=\"k3d-green-server-0\",namespace=\"apps\",pod=\"web-0\",container=\"web\",uid=\"u0\",resource=\"cpu\",unit=\"core\"}",
+          "values": "0.5+0x12"
+        },
+        {
+          "series": "network_interface_status{job=\"green-network\",link_id=\"LINK-S0\",node=\"k3d-green-server-0\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_node_status_condition{job=\"green-ksm\",node=\"k3d-green-agent-0\",condition=\"Ready\",status=\"true\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "up{job=\"green-cadvisor\",node=\"k3d-green-agent-0\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "container_cpu_usage_seconds_total{job=\"green-cadvisor\",node=\"k3d-green-agent-0\",namespace=\"apps\",pod=\"web-1\",container=\"web\",id=\"/web-1\"}",
+          "values": "0+1.5x12"
+        },
+        {
+          "series": "kube_pod_info{job=\"green-ksm\",node=\"k3d-green-agent-0\",namespace=\"apps\",pod=\"web-1\",uid=\"u1\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_status_phase{job=\"green-ksm\",namespace=\"apps\",pod=\"web-1\",uid=\"u1\",phase=\"Running\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_container_resource_requests{job=\"green-ksm\",node=\"k3d-green-agent-0\",namespace=\"apps\",pod=\"web-1\",container=\"web\",uid=\"u1\",resource=\"cpu\",unit=\"core\"}",
+          "values": "0.5+0x12"
+        },
+        {
+          "series": "network_interface_status{job=\"green-network\",link_id=\"LINK-A0\",node=\"k3d-green-agent-0\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_node_status_condition{job=\"green-ksm\",node=\"k3d-green-agent-1\",condition=\"Ready\",status=\"true\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "up{job=\"green-cadvisor\",node=\"k3d-green-agent-1\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "container_cpu_usage_seconds_total{job=\"green-cadvisor\",node=\"k3d-green-agent-1\",namespace=\"apps\",pod=\"web-2\",container=\"web\",id=\"/web-2\"}",
+          "values": "0+1.5x12"
+        },
+        {
+          "series": "kube_pod_info{job=\"green-ksm\",node=\"k3d-green-agent-1\",namespace=\"apps\",pod=\"web-2\",uid=\"u2\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_status_phase{job=\"green-ksm\",namespace=\"apps\",pod=\"web-2\",uid=\"u2\",phase=\"Running\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_container_resource_requests{job=\"green-ksm\",node=\"k3d-green-agent-1\",namespace=\"apps\",pod=\"web-2\",container=\"web\",uid=\"u2\",resource=\"cpu\",unit=\"core\"}",
+          "values": "0.5+0x12"
+        },
+        {
+          "series": "network_interface_status{job=\"green-network\",link_id=\"LINK-A1\",node=\"k3d-green-agent-1\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_node_status_condition{job=\"green-ksm\",node=\"k3d-green-agent-2\",condition=\"Ready\",status=\"true\"}",
+          "values": "0+0x12"
+        },
+        {
+          "series": "up{job=\"green-cadvisor\",node=\"k3d-green-agent-2\"}",
+          "values": "0+0x12"
+        },
+        {
+          "series": "network_interface_status{job=\"green-network\",link_id=\"LINK-A2\",node=\"k3d-green-agent-2\"}",
+          "values": "0+0x12"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "sum(green_node_active)",
+          "eval_time": "2m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "expr": "sum(green_node_power_watts)",
+          "eval_time": "2m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 180
+            }
+          ]
+        },
+        {
+          "expr": "green_pod_cpu_request_cores{pod=\"web-0\"}",
+          "eval_time": "2m",
+          "exp_samples": [
+            {
+              "labels": "green_pod_cpu_request_cores{namespace=\"apps\",node=\"k3d-green-server-0\",pod=\"web-0\"}",
+              "value": 0.5
+            }
+          ]
+        },
+        {
+          "expr": "green_pod_cpu_usage_cores{pod=\"web-0\"}",
+          "eval_time": "2m",
+          "exp_samples": [
+            {
+              "labels": "green_pod_cpu_usage_cores{namespace=\"apps\",node=\"k3d-green-server-0\",pod=\"web-0\"}",
+              "value": 0.1
+            }
+          ]
+        },
+        {
+          "expr": "green_total_power_watts",
+          "eval_time": "2m",
+          "exp_samples": [
+            {
+              "labels": "green_total_power_watts{}",
+              "value": 186
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "interval": "15s",
+      "input_series": [
+        {
+          "series": "up{job=\"green-ksm\",instance=\"ksm\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "up{job=\"green-network\",instance=\"network\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_node_status_condition{job=\"green-ksm\",node=\"k3d-green-server-0\",condition=\"Ready\",status=\"true\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "up{job=\"green-cadvisor\",node=\"k3d-green-server-0\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "container_cpu_usage_seconds_total{job=\"green-cadvisor\",node=\"k3d-green-server-0\",namespace=\"apps\",pod=\"web-0\",container=\"web\",id=\"/web-0\"}",
+          "values": "0+1.5x12"
+        },
+        {
+          "series": "kube_pod_info{job=\"green-ksm\",node=\"k3d-green-server-0\",namespace=\"apps\",pod=\"web-0\",uid=\"u0\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_status_phase{job=\"green-ksm\",namespace=\"apps\",pod=\"web-0\",uid=\"u0\",phase=\"Running\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_container_resource_requests{job=\"green-ksm\",node=\"k3d-green-server-0\",namespace=\"apps\",pod=\"web-0\",container=\"web\",uid=\"u0\",resource=\"cpu\",unit=\"core\"}",
+          "values": "0.5+0x12"
+        },
+        {
+          "series": "network_interface_status{job=\"green-network\",link_id=\"LINK-S0\",node=\"k3d-green-server-0\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_node_status_condition{job=\"green-ksm\",node=\"k3d-green-agent-0\",condition=\"Ready\",status=\"true\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "up{job=\"green-cadvisor\",node=\"k3d-green-agent-0\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "container_cpu_usage_seconds_total{job=\"green-cadvisor\",node=\"k3d-green-agent-0\",namespace=\"apps\",pod=\"web-1\",container=\"web\",id=\"/web-1\"}",
+          "values": "0+1.5x12"
+        },
+        {
+          "series": "kube_pod_info{job=\"green-ksm\",node=\"k3d-green-agent-0\",namespace=\"apps\",pod=\"web-1\",uid=\"u1\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_status_phase{job=\"green-ksm\",namespace=\"apps\",pod=\"web-1\",uid=\"u1\",phase=\"Running\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_container_resource_requests{job=\"green-ksm\",node=\"k3d-green-agent-0\",namespace=\"apps\",pod=\"web-1\",container=\"web\",uid=\"u1\",resource=\"cpu\",unit=\"core\"}",
+          "values": "0.5+0x12"
+        },
+        {
+          "series": "network_interface_status{job=\"green-network\",link_id=\"LINK-A0\",node=\"k3d-green-agent-0\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_node_status_condition{job=\"green-ksm\",node=\"k3d-green-agent-1\",condition=\"Ready\",status=\"true\"}",
+          "values": "0+0x12"
+        },
+        {
+          "series": "up{job=\"green-cadvisor\",node=\"k3d-green-agent-1\"}",
+          "values": "0+0x12"
+        },
+        {
+          "series": "network_interface_status{job=\"green-network\",link_id=\"LINK-A1\",node=\"k3d-green-agent-1\"}",
+          "values": "0+0x12"
+        },
+        {
+          "series": "kube_node_status_condition{job=\"green-ksm\",node=\"k3d-green-agent-2\",condition=\"Ready\",status=\"true\"}",
+          "values": "0+0x12"
+        },
+        {
+          "series": "up{job=\"green-cadvisor\",node=\"k3d-green-agent-2\"}",
+          "values": "0+0x12"
+        },
+        {
+          "series": "network_interface_status{job=\"green-network\",link_id=\"LINK-A2\",node=\"k3d-green-agent-2\"}",
+          "values": "0+0x12"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "sum(green_node_active)",
+          "eval_time": "2m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 2
+            }
+          ]
+        },
+        {
+          "expr": "sum(green_node_power_watts)",
+          "eval_time": "2m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 120
+            }
+          ]
+        },
+        {
+          "expr": "green_pod_cpu_request_cores{pod=\"web-0\"}",
+          "eval_time": "2m",
+          "exp_samples": [
+            {
+              "labels": "green_pod_cpu_request_cores{namespace=\"apps\",node=\"k3d-green-server-0\",pod=\"web-0\"}",
+              "value": 0.5
+            }
+          ]
+        },
+        {
+          "expr": "green_pod_cpu_usage_cores{pod=\"web-0\"}",
+          "eval_time": "2m",
+          "exp_samples": [
+            {
+              "labels": "green_pod_cpu_usage_cores{namespace=\"apps\",node=\"k3d-green-server-0\",pod=\"web-0\"}",
+              "value": 0.1
+            }
+          ]
+        },
+        {
+          "expr": "green_total_power_watts",
+          "eval_time": "2m",
+          "exp_samples": [
+            {
+              "labels": "green_total_power_watts{}",
+              "value": 124
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "interval": "15s",
+      "input_series": [
+        {
+          "series": "up{job=\"green-ksm\",instance=\"ksm\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "up{job=\"green-network\",instance=\"network\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_node_status_condition{job=\"green-ksm\",node=\"k3d-green-server-0\",condition=\"Ready\",status=\"true\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "up{job=\"green-cadvisor\",node=\"k3d-green-server-0\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "container_cpu_usage_seconds_total{job=\"green-cadvisor\",node=\"k3d-green-server-0\",namespace=\"apps\",pod=\"web-0\",container=\"web\",id=\"/web-0\"}",
+          "values": "0+1.5x12"
+        },
+        {
+          "series": "kube_pod_info{job=\"green-ksm\",node=\"k3d-green-server-0\",namespace=\"apps\",pod=\"web-0\",uid=\"u0\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_status_phase{job=\"green-ksm\",namespace=\"apps\",pod=\"web-0\",uid=\"u0\",phase=\"Running\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_container_resource_requests{job=\"green-ksm\",node=\"k3d-green-server-0\",namespace=\"apps\",pod=\"web-0\",container=\"web\",uid=\"u0\",resource=\"cpu\",unit=\"core\"}",
+          "values": "0.5+0x12"
+        },
+        {
+          "series": "network_interface_status{job=\"green-network\",link_id=\"LINK-S0\",node=\"k3d-green-server-0\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_node_status_condition{job=\"green-ksm\",node=\"k3d-green-agent-0\",condition=\"Ready\",status=\"true\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "up{job=\"green-cadvisor\",node=\"k3d-green-agent-0\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "container_cpu_usage_seconds_total{job=\"green-cadvisor\",node=\"k3d-green-agent-0\",namespace=\"apps\",pod=\"web-1\",container=\"web\",id=\"/web-1\"}",
+          "values": "0+1.5x12"
+        },
+        {
+          "series": "kube_pod_info{job=\"green-ksm\",node=\"k3d-green-agent-0\",namespace=\"apps\",pod=\"web-1\",uid=\"u1\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_status_phase{job=\"green-ksm\",namespace=\"apps\",pod=\"web-1\",uid=\"u1\",phase=\"Running\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_container_resource_requests{job=\"green-ksm\",node=\"k3d-green-agent-0\",namespace=\"apps\",pod=\"web-1\",container=\"web\",uid=\"u1\",resource=\"cpu\",unit=\"core\"}",
+          "values": "0.5+0x12"
+        },
+        {
+          "series": "network_interface_status{job=\"green-network\",link_id=\"LINK-A0\",node=\"k3d-green-agent-0\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_node_status_condition{job=\"green-ksm\",node=\"k3d-green-agent-1\",condition=\"Ready\",status=\"true\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "up{job=\"green-cadvisor\",node=\"k3d-green-agent-1\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "container_cpu_usage_seconds_total{job=\"green-cadvisor\",node=\"k3d-green-agent-1\",namespace=\"apps\",pod=\"web-2\",container=\"web\",id=\"/web-2\"}",
+          "values": "0+1.5x12"
+        },
+        {
+          "series": "kube_pod_info{job=\"green-ksm\",node=\"k3d-green-agent-1\",namespace=\"apps\",pod=\"web-2\",uid=\"u2\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_status_phase{job=\"green-ksm\",namespace=\"apps\",pod=\"web-2\",uid=\"u2\",phase=\"Running\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_container_resource_requests{job=\"green-ksm\",node=\"k3d-green-agent-1\",namespace=\"apps\",pod=\"web-2\",container=\"web\",uid=\"u2\",resource=\"cpu\",unit=\"core\"}",
+          "values": "0.5+0x12"
+        },
+        {
+          "series": "network_interface_status{job=\"green-network\",link_id=\"LINK-A1\",node=\"k3d-green-agent-1\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_node_status_condition{job=\"green-ksm\",node=\"k3d-green-agent-2\",condition=\"Ready\",status=\"true\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "up{job=\"green-cadvisor\",node=\"k3d-green-agent-2\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "container_cpu_usage_seconds_total{job=\"green-cadvisor\",node=\"k3d-green-agent-2\",namespace=\"apps\",pod=\"web-3\",container=\"web\",id=\"/web-3\"}",
+          "values": "0+1.5x12"
+        },
+        {
+          "series": "kube_pod_info{job=\"green-ksm\",node=\"k3d-green-agent-2\",namespace=\"apps\",pod=\"web-3\",uid=\"u3\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_status_phase{job=\"green-ksm\",namespace=\"apps\",pod=\"web-3\",uid=\"u3\",phase=\"Running\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_container_resource_requests{job=\"green-ksm\",node=\"k3d-green-agent-2\",namespace=\"apps\",pod=\"web-3\",container=\"web\",uid=\"u3\",resource=\"cpu\",unit=\"core\"}",
+          "values": "0.5+0x12"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "sum(green_node_active)",
+          "eval_time": "2m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 4
+            }
+          ]
+        },
+        {
+          "expr": "sum(green_node_power_watts)",
+          "eval_time": "2m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 240
+            }
+          ]
+        },
+        {
+          "expr": "green_pod_cpu_request_cores{pod=\"web-0\"}",
+          "eval_time": "2m",
+          "exp_samples": [
+            {
+              "labels": "green_pod_cpu_request_cores{namespace=\"apps\",node=\"k3d-green-server-0\",pod=\"web-0\"}",
+              "value": 0.5
+            }
+          ]
+        },
+        {
+          "expr": "green_pod_cpu_usage_cores{pod=\"web-0\"}",
+          "eval_time": "2m",
+          "exp_samples": [
+            {
+              "labels": "green_pod_cpu_usage_cores{namespace=\"apps\",node=\"k3d-green-server-0\",pod=\"web-0\"}",
+              "value": 0.1
+            }
+          ]
+        },
+        {
+          "expr": "green_total_power_watts",
+          "eval_time": "2m",
+          "exp_samples": []
+        }
+      ]
+    },
+    {
+      "interval": "15s",
+      "input_series": [
+        {
+          "series": "up{job=\"green-ksm\",instance=\"ksm\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "up{job=\"green-network\",instance=\"network\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_node_status_condition{job=\"green-ksm\",node=\"k3d-green-server-0\",condition=\"Ready\",status=\"true\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "up{job=\"green-cadvisor\",node=\"k3d-green-server-0\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "network_interface_status{job=\"green-network\",link_id=\"LINK-S0\",node=\"k3d-green-server-0\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_node_status_condition{job=\"green-ksm\",node=\"k3d-green-agent-0\",condition=\"Ready\",status=\"true\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "up{job=\"green-cadvisor\",node=\"k3d-green-agent-0\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "container_cpu_usage_seconds_total{job=\"green-cadvisor\",node=\"k3d-green-agent-0\",namespace=\"apps\",pod=\"web-1\",container=\"web\",id=\"/web-1\"}",
+          "values": "0+1.5x12"
+        },
+        {
+          "series": "kube_pod_info{job=\"green-ksm\",node=\"k3d-green-agent-0\",namespace=\"apps\",pod=\"web-1\",uid=\"u1\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_status_phase{job=\"green-ksm\",namespace=\"apps\",pod=\"web-1\",uid=\"u1\",phase=\"Running\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_container_resource_requests{job=\"green-ksm\",node=\"k3d-green-agent-0\",namespace=\"apps\",pod=\"web-1\",container=\"web\",uid=\"u1\",resource=\"cpu\",unit=\"core\"}",
+          "values": "0.5+0x12"
+        },
+        {
+          "series": "network_interface_status{job=\"green-network\",link_id=\"LINK-A0\",node=\"k3d-green-agent-0\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_node_status_condition{job=\"green-ksm\",node=\"k3d-green-agent-1\",condition=\"Ready\",status=\"true\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "up{job=\"green-cadvisor\",node=\"k3d-green-agent-1\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "container_cpu_usage_seconds_total{job=\"green-cadvisor\",node=\"k3d-green-agent-1\",namespace=\"apps\",pod=\"web-2\",container=\"web\",id=\"/web-2\"}",
+          "values": "0+1.5x12"
+        },
+        {
+          "series": "kube_pod_info{job=\"green-ksm\",node=\"k3d-green-agent-1\",namespace=\"apps\",pod=\"web-2\",uid=\"u2\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_status_phase{job=\"green-ksm\",namespace=\"apps\",pod=\"web-2\",uid=\"u2\",phase=\"Running\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_container_resource_requests{job=\"green-ksm\",node=\"k3d-green-agent-1\",namespace=\"apps\",pod=\"web-2\",container=\"web\",uid=\"u2\",resource=\"cpu\",unit=\"core\"}",
+          "values": "0.5+0x12"
+        },
+        {
+          "series": "network_interface_status{job=\"green-network\",link_id=\"LINK-A1\",node=\"k3d-green-agent-1\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_node_status_condition{job=\"green-ksm\",node=\"k3d-green-agent-2\",condition=\"Ready\",status=\"true\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "up{job=\"green-cadvisor\",node=\"k3d-green-agent-2\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "container_cpu_usage_seconds_total{job=\"green-cadvisor\",node=\"k3d-green-agent-2\",namespace=\"apps\",pod=\"web-3\",container=\"web\",id=\"/web-3\"}",
+          "values": "0+1.5x12"
+        },
+        {
+          "series": "kube_pod_info{job=\"green-ksm\",node=\"k3d-green-agent-2\",namespace=\"apps\",pod=\"web-3\",uid=\"u3\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_status_phase{job=\"green-ksm\",namespace=\"apps\",pod=\"web-3\",uid=\"u3\",phase=\"Running\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_container_resource_requests{job=\"green-ksm\",node=\"k3d-green-agent-2\",namespace=\"apps\",pod=\"web-3\",container=\"web\",uid=\"u3\",resource=\"cpu\",unit=\"core\"}",
+          "values": "0.5+0x12"
+        },
+        {
+          "series": "network_interface_status{job=\"green-network\",link_id=\"LINK-A2\",node=\"k3d-green-agent-2\"}",
+          "values": "1+0x12"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "sum(green_node_active)",
+          "eval_time": "2m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 4
+            }
+          ]
+        },
+        {
+          "expr": "green_total_power_watts",
+          "eval_time": "2m",
+          "exp_samples": []
+        }
+      ]
+    },
+    {
+      "interval": "15s",
+      "input_series": [
+        {
+          "series": "up{job=\"green-ksm\",instance=\"ksm\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "up{job=\"green-network\",instance=\"network\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_node_status_condition{job=\"green-ksm\",node=\"k3d-green-server-0\",condition=\"Ready\",status=\"true\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "up{job=\"green-cadvisor\",node=\"k3d-green-server-0\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "container_cpu_usage_seconds_total{job=\"green-cadvisor\",node=\"k3d-green-server-0\",namespace=\"apps\",pod=\"web-0\",container=\"web\",id=\"/web-0\"}",
+          "values": "0+1.5x12"
+        },
+        {
+          "series": "kube_pod_info{job=\"green-ksm\",node=\"k3d-green-server-0\",namespace=\"apps\",pod=\"web-0\",uid=\"u0\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_status_phase{job=\"green-ksm\",namespace=\"apps\",pod=\"web-0\",uid=\"u0\",phase=\"Running\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_container_resource_requests{job=\"green-ksm\",node=\"k3d-green-server-0\",namespace=\"apps\",pod=\"web-0\",container=\"web\",uid=\"u0\",resource=\"cpu\",unit=\"core\"}",
+          "values": "0.5+0x12"
+        },
+        {
+          "series": "network_interface_status{job=\"green-network\",link_id=\"LINK-S0\",node=\"k3d-green-server-0\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_node_status_condition{job=\"green-ksm\",node=\"k3d-green-agent-0\",condition=\"Ready\",status=\"true\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "up{job=\"green-cadvisor\",node=\"k3d-green-agent-0\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "container_cpu_usage_seconds_total{job=\"green-cadvisor\",node=\"k3d-green-agent-0\",namespace=\"apps\",pod=\"web-1\",container=\"web\",id=\"/web-1\"}",
+          "values": "0+1.5x12"
+        },
+        {
+          "series": "kube_pod_info{job=\"green-ksm\",node=\"k3d-green-agent-0\",namespace=\"apps\",pod=\"web-1\",uid=\"u1\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_status_phase{job=\"green-ksm\",namespace=\"apps\",pod=\"web-1\",uid=\"u1\",phase=\"Running\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_container_resource_requests{job=\"green-ksm\",node=\"k3d-green-agent-0\",namespace=\"apps\",pod=\"web-1\",container=\"web\",uid=\"u1\",resource=\"cpu\",unit=\"core\"}",
+          "values": "0.5+0x12"
+        },
+        {
+          "series": "network_interface_status{job=\"green-network\",link_id=\"LINK-A0\",node=\"k3d-green-agent-0\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_node_status_condition{job=\"green-ksm\",node=\"k3d-green-agent-1\",condition=\"Ready\",status=\"true\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "up{job=\"green-cadvisor\",node=\"k3d-green-agent-1\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "container_cpu_usage_seconds_total{job=\"green-cadvisor\",node=\"k3d-green-agent-1\",namespace=\"apps\",pod=\"web-2\",container=\"web\",id=\"/web-2\"}",
+          "values": "0+1.5x12"
+        },
+        {
+          "series": "kube_pod_info{job=\"green-ksm\",node=\"k3d-green-agent-1\",namespace=\"apps\",pod=\"web-2\",uid=\"u2\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_status_phase{job=\"green-ksm\",namespace=\"apps\",pod=\"web-2\",uid=\"u2\",phase=\"Running\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_container_resource_requests{job=\"green-ksm\",node=\"k3d-green-agent-1\",namespace=\"apps\",pod=\"web-2\",container=\"web\",uid=\"u2\",resource=\"cpu\",unit=\"core\"}",
+          "values": "0.5+0x12"
+        },
+        {
+          "series": "network_interface_status{job=\"green-network\",link_id=\"LINK-A1\",node=\"k3d-green-agent-1\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_node_status_condition{job=\"green-ksm\",node=\"k3d-green-agent-2\",condition=\"Ready\",status=\"true\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "up{job=\"green-cadvisor\",node=\"k3d-green-agent-2\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "container_cpu_usage_seconds_total{job=\"green-cadvisor\",node=\"k3d-green-agent-2\",namespace=\"apps\",pod=\"web-3\",container=\"web\",id=\"/web-3\"}",
+          "values": "0+1.5x12"
+        },
+        {
+          "series": "kube_pod_info{job=\"green-ksm\",node=\"k3d-green-agent-2\",namespace=\"apps\",pod=\"web-3\",uid=\"u3\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_status_phase{job=\"green-ksm\",namespace=\"apps\",pod=\"web-3\",uid=\"u3\",phase=\"Running\"}",
+          "values": "1+0x12"
+        },
+        {
+          "series": "kube_pod_container_resource_requests{job=\"green-ksm\",node=\"k3d-green-agent-2\",namespace=\"apps\",pod=\"web-3\",container=\"web\",uid=\"u3\",resource=\"cpu\",unit=\"core\"}",
+          "values": "0.5+0x12"
+        },
+        {
+          "series": "network_interface_status{job=\"green-network\",link_id=\"LINK-S0\",node=\"k3d-green-agent-2\"}",
+          "values": "1+0x12"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "sum(green_node_active)",
+          "eval_time": "2m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 4
+            }
+          ]
+        },
+        {
+          "expr": "sum(green_node_power_watts)",
+          "eval_time": "2m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 240
+            }
+          ]
+        },
+        {
+          "expr": "green_pod_cpu_request_cores{pod=\"web-0\"}",
+          "eval_time": "2m",
+          "exp_samples": [
+            {
+              "labels": "green_pod_cpu_request_cores{namespace=\"apps\",node=\"k3d-green-server-0\",pod=\"web-0\"}",
+              "value": 0.5
+            }
+          ]
+        },
+        {
+          "expr": "green_pod_cpu_usage_cores{pod=\"web-0\"}",
+          "eval_time": "2m",
+          "exp_samples": [
+            {
+              "labels": "green_pod_cpu_usage_cores{namespace=\"apps\",node=\"k3d-green-server-0\",pod=\"web-0\"}",
+              "value": 0.1
+            }
+          ]
+        },
+        {
+          "expr": "green_total_power_watts",
+          "eval_time": "2m",
+          "exp_samples": []
+        }
+      ]
+    }
+  ]
+}
