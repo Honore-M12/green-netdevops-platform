@@ -13,8 +13,8 @@ LINKS_FILE = PLAYBOOK_DIR / "vars" / "links.yml"
 with LINKS_FILE.open(encoding="utf-8") as file:
     NETWORK_LINKS = yaml.safe_load(file)["network_links"]
 
-# Current two-router laboratory
-ACTIVE_LINKS = ("LINK-S0", "LINK-A0", "LINK-A1")
+# Three-router full mesh laboratory
+ACTIVE_LINKS = ("LINK-S0", "LINK-A0", "LINK-A1", "LINK-A2")
 
 
 def get_link_status(link_id: str) -> dict:

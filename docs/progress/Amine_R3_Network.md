@@ -239,3 +239,60 @@ L'intégration sur la plateforme commune reste
 - Intégration du quatrième lien LINK-A2.
 - Exporter Prometheus.
 - Génération de trafic iPerf3.
+
+---
+
+## Jalon 5 - Architecture Full Mesh et contrôle de quatre liens
+
+Date : 01/01/2027
+
+Branche : feature/network
+
+Commit précédent : bc1296e
+
+### Objectif
+
+Étendre la topologie réseau à trois routeurs FRRouting
+interconnectés en maillage complet et intégrer le
+quatrième lien au système de contrôle réseau.
+
+### Travaux réalisés
+
+- Ajout du troisième routeur FRRouting.
+- Ajout du conteneur agent-2.
+- Création du maillage complet entre les trois routeurs.
+- Configuration de sept liens réseau.
+- Intégration de LINK-A2.
+- Adaptation du module Python de communication avec Ansible.
+- Adaptation du traitement parallèle de FastAPI.
+- Développement du script de validation test-mesh.sh.
+- Validation de la désactivation et de la restauration
+  des liens contrôlables.
+
+### Résultats expérimentaux
+
+| Test | Résultat |
+|------|----------|
+| Routeurs FRRouting | 3 |
+| Conteneurs Alpine | 4 |
+| Liens opérationnels | 7/7 |
+| Paquets ICMP reçus | 21/21 |
+| Perte de paquets | 0 % |
+| Liens supervisés par API | 4/4 |
+| Tests automatisés | 12/12 |
+| Temps de RESET mesuré | 3,632 secondes |
+| Désactivation LINK-A1 | Validée |
+| Désactivation LINK-A2 | Validée |
+| Maintien des liens protégés | Validé |
+
+### Limites actuelles
+
+Les quatre terminaux Alpine simulent les nœuds Kubernetes.
+La connectivité directement adjacente a été validée.
+Le routage de bout en bout reste à vérifier.
+
+### Prochaines étapes
+
+- R3-T05 - Exporter Prometheus.
+- R3-T06 - Génération de trafic iPerf3.
+- R3-T07 - Tests d'intégration et démonstration.

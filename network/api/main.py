@@ -21,7 +21,7 @@ def health():
 @app.get("/links")
 def list_links():
     try:
-        with ThreadPoolExecutor(max_workers=3) as executor:
+        with ThreadPoolExecutor(max_workers=4) as executor:
             links = list(executor.map(get_link_status, ACTIVE_LINKS))
 
         return {"links": links}

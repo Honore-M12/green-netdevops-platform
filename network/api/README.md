@@ -50,7 +50,7 @@ interfaces using FastAPI, Ansible, Docker and Containerlab.
 | LINK-A1 | r2 | eth1 | No |
 | LINK-A2 | r3 | eth1 | No |
 
-LINK-A2 is reserved for the extended topology.
+LINK-A2 is deployed on router r3.
 
 ## HTTP Response Codes
 
@@ -63,7 +63,7 @@ LINK-A2 is reserved for the extended topology.
 
     python -m pytest tests/ -v
 
-## Validation Results
+## Initial topology validation results
 
 | Test | Result |
 |------|--------|
@@ -84,10 +84,10 @@ LINK-A2 is reserved for the extended topology.
 
 ## Current Limitations
 
-The current topology contains two FRR routers and three
+The current topology contains three FRR routers and four
 Alpine containers representing Kubernetes nodes.
 
-The RESET endpoint currently restores three deployed links.
+The RESET endpoint currently restores four deployed links.
 
 Automated API tests use mocked Ansible responses.
 Real interface operations were validated separately.
