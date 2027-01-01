@@ -454,3 +454,100 @@ corrélation avec la charge réelle restent à valider.
 - R3-T07 - Tests globaux et démonstration.
 - Validation collective des interfaces.
 - Préparation de la vidéo de secours.
+
+---
+
+## Jalon 8 - R3-T07 Tests globaux et démonstration
+
+Date : 01/01/2027
+
+Branche : feature/network
+
+Commit précédent : c23af56
+
+### Objectif
+
+Valider les fonctionnalités de la composante réseau,
+mesurer ses performances et automatiser une
+démonstration reproductible.
+
+### Travaux réalisés
+
+- Développement du diagnostic global.
+- Automatisation des tests de conformité REST.
+- Vérification de l'idempotence.
+- Vérification de la protection des liens critiques.
+- Vérification des états réels des interfaces.
+- Mesure des temps de réponse.
+- Calcul statistique des latences.
+- Développement du script de reprise de la plateforme.
+- Développement du scénario automatisé de démonstration.
+- Sauvegarde des résultats expérimentaux au format CSV.
+
+### Résultats des validations
+
+| Catégorie | Résultat |
+|-----------|----------|
+| Diagnostic global | 32/32 |
+| Tests unitaires FastAPI | 12/12 |
+| Tests unitaires exporter | 12/12 |
+| Tests de trafic | 8/8 |
+| Requêtes de conformité REST | 24/24 |
+| Connectivité Mesh | 7/7 |
+
+### Performances de l'API
+
+| Indicateur | Valeur |
+|------------|--------|
+| Minimum | 0,0011 s |
+| Moyenne | 1,1186 s |
+| Médiane | 1,0255 s |
+| P95 | 3,4289 s |
+| Maximum | 3,6992 s |
+| Seuil contractuel | 5 s |
+| Conformité observée | 100 % |
+
+### Démonstration automatisée
+
+Début : 18:00:19 UTC
+Fin : 18:01:54 UTC
+Durée : 95 secondes
+
+Un trafic UDP de 50 Mbit/s a été généré sur LINK-A2.
+
+Le débit moyen observé par l'exporter était
+de 50,220 Mbit/s.
+
+Après arrêt du générateur, le débit mesuré
+est revenu à zéro.
+
+La désactivation de LINK-A2 a été détectée
+par l'exporter avec une transition de 1 à 0.
+
+Les trois autres liens ont conservé leur connectivité.
+
+La réactivation a permis de restaurer les sept
+liens du laboratoire.
+
+### Scripts disponibles
+
+- network/scripts/start-platform.sh
+- network/scripts/demo-r3.sh
+- network/tests/check-platform.sh
+- network/tests/test-api-contract.py
+- network/tests/analyze-latency.py
+
+### État d'avancement
+
+Les fonctionnalités individuelles testées de R3
+sont opérationnelles dans le laboratoire EC2.
+
+### Travaux restants
+
+- Tester la reprise après un véritable redémarrage EC2.
+- Intégrer la topologie avec le cluster commun de R1.
+- Raccorder l'exporter au Prometheus de R2.
+- Synchroniser le générateur avec les scénarios R2.
+- Intégrer l'API au moteur d'optimisation R4.
+- Valider les résultats énergétiques collectifs.
+- Enregistrer la vidéo de secours après intégration.
