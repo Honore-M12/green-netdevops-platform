@@ -186,3 +186,56 @@ Les deux mesures RESET respectent l'objectif de 5 secondes.
 - R3-T05 Exporter Prometheus.
 - R3-T06 Générateur de trafic iPerf3.
 - R3-T07 Tests et démonstration.
+
+---
+
+## Jalon 4 - Validation technique E4 et E6
+
+Branche : feature/network
+
+Commit précédent : 03052cb
+
+### Travaux réalisés
+
+- Installation de k3d et kubectl.
+- Création du cluster Kubernetes e4-test.
+- Déploiement d'un serveur et d'un agent Kubernetes.
+- Création d'une topologie Containerlab indépendante.
+- Intégration avec le type ext-container.
+- Configuration de l'interface e4lab0.
+- Validation de la connectivité bidirectionnelle.
+- Désactivation et restauration du lien côté FRR.
+- Vérification de la stabilité du cluster Kubernetes.
+
+### Résultats E4
+
+- Intégration ext-container réussie.
+- 20 paquets ICMP reçus sur 20.
+- Aucune perte de paquets.
+- Deux nœuds Kubernetes Ready.
+
+### Résultats E6
+
+- Désactivation de eth1 confirmée par FRRouting.
+- Interruption effective du lien de laboratoire.
+- Maintien des deux nœuds Ready après 60 secondes.
+- Trois pods système opérationnels.
+- Aucun redémarrage des pods.
+- Réseau Kubernetes principal opérationnel.
+- Restauration de la connectivité sans perte.
+
+### Conclusion
+
+Les essais E4 et E6 sont validés sur le cluster
+de test indépendant.
+
+L'intégration sur la plateforme commune reste
+à réaliser avec les autres membres.
+
+### Prochaines étapes
+
+- Extension de la topologie à trois routeurs.
+- Création du maillage inter-routeurs.
+- Intégration du quatrième lien LINK-A2.
+- Exporter Prometheus.
+- Génération de trafic iPerf3.

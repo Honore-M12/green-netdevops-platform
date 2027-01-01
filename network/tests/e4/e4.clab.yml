@@ -1,0 +1,22 @@
+name: e4
+
+topology:
+  nodes:
+
+    router:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+        - ./configs/e4-router/frr.conf:/etc/frr/frr.conf:ro
+        - ./configs/e4-router/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - ip addr add 10.254.40.1/30 dev eth1
+        - ip link set eth1 up
+
+    k3d-e4-test-agent-0:
+      kind: ext-container
+
+  links:
+    - endpoints:
+        - "router:eth1"
+        - "k3d-e4-test-agent-0:e4lab0"
