@@ -1,0 +1,39 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: batch
+  namespace: apps
+  labels:
+    app: batch
+spec:
+  schedule: "*/10 * * * *"
+  suspend: true
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    metadata:
+      labels:
+        app: batch
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 150
+      ttlSecondsAfterFinished: 60
+      template:
+        metadata:
+          labels:
+            app: batch
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: stress
+              image: green-batch:local
+              imagePullPolicy: IfNotPresent
+              args: ["--cpu", "1", "--timeout", "120s", "--metrics-brief"]
+              resources:
+                requests:
+                  cpu: 500m
+                  memory: 32Mi
+                limits:
+                  cpu: "1"
+                  memory: 128Mi
