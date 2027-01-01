@@ -369,3 +369,88 @@ sur la plateforme commune.
 
 - R3-T06 - Génération de trafic iPerf3.
 - R3-T07 - Tests d'intégration et démonstration.
+
+---
+
+## Jalon 7 - R3-T06 Générateur de trafic iPerf3
+
+Date : 01/01/2027
+
+Branche : feature/network
+
+Commit précédent : 35fb6a3
+
+### Objectif
+
+Développer un générateur de trafic réseau programmable
+permettant de reproduire différents niveaux de charge
+et de valider les métriques réseau de la plateforme.
+
+### Travaux réalisés
+
+- Construction d'une image Docker iPerf3.
+- Utilisation des espaces réseau des conteneurs existants.
+- Développement du script traffic.sh.
+- Développement du script load.sh.
+- Génération de trafic UDP contrôlé.
+- Pilotage du débit par pourcentage.
+- Gestion du démarrage et de l'arrêt des flux.
+- Support des quatre liens réseau.
+- Validation de plusieurs niveaux de charge.
+- Génération simultanée sur deux interfaces.
+- Automatisation des expériences avec Python.
+- Sauvegarde des résultats au format CSV.
+
+### Premier test expérimental
+
+| Indicateur | Résultat |
+|------------|----------|
+| Débit demandé | 10 Mbit/s |
+| Débit reçu | 10 Mbit/s |
+| Durée | 30 secondes |
+| Volume transféré | 35,8 MBytes |
+| Datagrammes | 3970 |
+| Perte | 0 % |
+| Gigue | 0,017 ms |
+
+### Validation des scénarios
+
+| Scénario | Cible | Mesure |
+|----------|-------|--------|
+| LOW | 10 Mbit/s | 10,049 Mbit/s |
+| MEDIUM | 50 Mbit/s | 50,229 Mbit/s |
+| HIGH | 80 Mbit/s | 80,349 Mbit/s |
+| SIMULTANEOUS A1 | 20 Mbit/s | 20,078 Mbit/s |
+| SIMULTANEOUS A2 | 40 Mbit/s | 40,176 Mbit/s |
+
+### Validation du pilotage dynamique
+
+| Charge | Débit mesuré |
+|--------|--------------|
+| 25 % | 25,116 Mbit/s |
+| 75 % | 75,342 Mbit/s |
+| 0 % | Générateur arrêté |
+
+### Bilan
+
+- 8 contrôles automatisés réussis sur 8.
+- Écart maximal observé de 0,49 % sur les débits actifs.
+- Détection des paramètres invalides.
+- Nettoyage des conteneurs temporaires.
+- Maintien des quatre interfaces opérationnelles.
+
+### Intégration collective
+
+Le script load.sh fournit une interface de pilotage
+destinée aux scénarios de charge de R2.
+
+La capacité de référence de 100 Mbit/s est configurable.
+
+Le raccordement aux scénarios collectifs et la
+corrélation avec la charge réelle restent à valider.
+
+### Prochaines étapes
+
+- R3-T07 - Tests globaux et démonstration.
+- Validation collective des interfaces.
+- Préparation de la vidéo de secours.
