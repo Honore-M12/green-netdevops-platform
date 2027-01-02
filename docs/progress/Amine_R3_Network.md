@@ -785,3 +785,78 @@ expérimental indépendant E4.
 - Intégration complète avec le moteur R4.
 - Validation du démarrage collectif avec R1.
 - Préparation de la démonstration finale.
+
+---
+
+## Jalon 12 - Corrélation automatique CPU et trafic réseau
+
+Date : 02/01/2027
+
+Branche : feature/network
+
+Commit précédent : f4ca390
+
+### Objectif
+
+Adapter automatiquement le trafic de laboratoire
+à la consommation CPU des nœuds Kubernetes,
+conformément au contrat technique v1.2.
+
+### Travaux réalisés
+
+- Adaptation de network/up.sh au démarrage collectif R1.
+- Analyse de la métrique CPU contractuelle de R2.
+- Développement du contrôleur cpu-load.py.
+- Validation des conversions CPU et débit.
+- Vérification des entrées invalides.
+- Création d'une charge Kubernetes expérimentale.
+- Lecture de la consommation CPU via Metrics Server.
+- Normalisation selon la capacité CPU du nœud.
+- Adaptation automatique du trafic iPerf3.
+- Application d'un seuil de variation de deux points.
+- Mesure du débit réel avec Prometheus.
+- Nettoyage automatique des ressources expérimentales.
+- Conservation des résultats au format CSV.
+
+### Résultats expérimentaux
+
+| Indicateur | Résultat |
+|------------|----------|
+| Capacité CPU expérimentale | 2 CPU |
+| Limite CPU du pod | 300m |
+| Charge CPU stabilisée | 16 % |
+| Débit cible | 16 Mbit/s |
+| Débit mesuré au cycle 5 | 16,072 Mbit/s |
+| Écart relatif au cycle 5 | 0,45 % |
+| Cycles exécutés | 8/8 |
+| Débit final | 0 Mbit/s |
+| Interfaces opérationnelles | 4/4 |
+
+### Analyse
+
+Les variations de consommation CPU ont entraîné
+une adaptation automatique du trafic UDP.
+
+Un décalage temporel a été observé entre la modification
+du débit et les mesures retournées par Prometheus.
+
+Ce comportement est cohérent avec les intervalles
+de collecte et les périodes de transition.
+
+La suppression de la charge CPU a entraîné
+l'arrêt automatique du trafic réseau.
+
+### Limites expérimentales
+
+La validation périodique utilise Metrics Server
+sur le cluster indépendant E4.
+
+La correspondance entre le nœud E4 et LINK-A2
+est spécifique à cette expérience.
+
+### Prochaines étapes
+
+- Validation avec les métriques CPU réelles de R2.
+- Validation du démarrage collectif avec R1.
+- Intégration complète avec le moteur R4.
+- Préparation de la démonstration et de la vidéo.

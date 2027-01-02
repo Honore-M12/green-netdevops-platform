@@ -154,3 +154,48 @@ The scenario controller must provide the load percentage.
 ## Author
 
 Amine Laghaout - R3 Network and Programmability
+
+## CPU-based traffic control
+
+The cpu-load.py script translates the contractual
+Prometheus CPU metric into a traffic load percentage.
+
+### Input metric
+
+    green_node_cpu_utilization{node="k3d-green-agent-2"}
+
+### Simulation
+
+    python cpu-load.py LINK-A2 --simulate 0.50
+
+### Read Prometheus without generating traffic
+
+    python cpu-load.py LINK-A2
+
+### Apply a measured load
+
+    python cpu-load.py LINK-A2 --apply
+
+### Configuration
+
+    export PROMETHEUS_URL=http://127.0.0.1:9090
+    export MAX_MBPS=100
+
+### Safety
+
+- Dry-run by default.
+- Only configured network links are accepted.
+- CPU utilization must be between zero and one.
+- Measurements older than 60 seconds are rejected.
+- Missing and ambiguous measurements are rejected.
+- Simulation cannot be combined with apply mode.
+
+### Validation status
+
+Simulation tests completed for all four links.
+
+Automatic periodic adaptation was demonstrated
+separately on E4 using Kubernetes Metrics Server.
+
+Live validation with the shared R2 Prometheus
+recording rules remains pending.

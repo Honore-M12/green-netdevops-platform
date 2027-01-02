@@ -86,3 +86,72 @@ Actual physical energy savings have not been measured.
 ## Author
 
 Amine Laghaout - R3 Network and Programmability
+
+## Automatic CPU and network traffic correlation
+
+### Objective
+
+Validate automatic adaptation of laboratory UDP traffic
+according to measured Kubernetes CPU consumption.
+
+### Experimental environment
+
+- Kubernetes cluster: e4-test
+- CPU source: Kubernetes Metrics Server
+- CPU capacity: 2 cores per experimental node
+- Experimental node: k3d-e4-test-agent-0
+- Experimental network link: LINK-A2
+- Maximum traffic rate: 100 Mbit/s
+- Controller sleep interval: 20 seconds
+- Prometheus scrape interval: 15 seconds
+- Workload CPU limit: 300m
+
+### Implementation
+
+The controller reads CPU consumption through the
+Kubernetes Metrics API and normalizes it against
+the CPU capacity of the experimental node.
+
+The resulting percentage determines the requested
+iPerf3 UDP traffic rate.
+
+A two-percentage-point variation threshold limits
+unnecessary traffic restarts.
+
+CPU loads of 1 percent or less stop traffic.
+
+### Execution
+
+From the repository root:
+
+    source network/api/.venv/bin/activate
+    export KUBECONFIG="$HOME/.kube/e4-test.yaml"
+    bash network/tests/e4/automatic-correlation.sh
+
+### Experimental results
+
+| Indicator | Result |
+|-----------|--------|
+| Completed cycles | 8/8 |
+| Stable CPU load | 16% |
+| Requested throughput | 16 Mbit/s |
+| Stable measured throughput | 16.072 Mbit/s |
+| Relative deviation at cycle 5 | 0.45% |
+| Final throughput | 0 Mbit/s |
+| Operational links after test | 4/4 |
+
+Detailed measurements are available in
+results/cpu-traffic-correlation.csv.
+
+### Limitations
+
+Measurements may reflect previous traffic levels
+during transitions due to asynchronous sampling.
+
+The E4 node and LINK-A2 association is experimental.
+
+The shared platform must use the contractual
+green_node_cpu_utilization metric provided by R2.
+
+The collective environment uses a different CPU
+capacity model based on a one-core Docker limit.

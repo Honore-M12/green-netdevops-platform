@@ -49,6 +49,38 @@ else
 
 fi
 
+# R1 Kubernetes integration
+
+if [[ "${K3D_CLUSTER_NAME:-}" == "green" ]]; then
+
+    if [[ -n "${R3_K3D_NETWORK:-}" &&
+          "$R3_K3D_NETWORK" != "k3d-green" ]]; then
+
+        echo "[ERROR] Conflicting Kubernetes network"
+        exit 1
+    fi
+
+    echo "[INFO] R1 collective cluster detected"
+
+    if ! sudo -n docker network inspect \
+        k3d-green >/dev/null 2>&1; then
+
+        echo "[ERROR] Missing k3d-green network"
+        exit 1
+    fi
+
+    export R3_K3D_NETWORK="k3d-green"
+
+elif [[ "${R3_K3D_NETWORK:-}" == "k3d-e4-test" ]]; then
+
+    echo "[INFO] Independent E4 laboratory detected"
+
+else
+
+    echo "[INFO] Standalone network mode"
+
+fi
+
 bash scripts/start-platform.sh
 
 echo "======================================"
