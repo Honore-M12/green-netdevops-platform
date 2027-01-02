@@ -860,3 +860,79 @@ est spécifique à cette expérience.
 - Validation du démarrage collectif avec R1.
 - Intégration complète avec le moteur R4.
 - Préparation de la démonstration et de la vidéo.
+
+---
+
+## Jalon 13 - Reproductibilité et préparation de la livraison R3
+
+Date : 02/01/2027
+
+Branche : feature/network
+
+Commit précédent : 3823a04
+
+### Objectif
+
+Préparer la livraison de la composante réseau R3
+et faciliter son installation par les autres membres
+de l'équipe.
+
+### Travaux réalisés
+
+- Audit de conformité avec le contrat technique v1.2.
+- Analyse des branches R1, R2 et R4.
+- Vérification des dépendances Python.
+- Restauration du laboratoire après redémarrage AWS.
+- Restauration de l'environnement expérimental E4.
+- Adaptation des commandes sudo non interactives.
+- Création du script install.sh.
+- Vérification des dépendances système.
+- Validation des versions Python déclarées.
+- Installation dans un environnement virtuel temporaire.
+- Exécution automatisée des tests unitaires.
+- Rédaction du README général de la composante réseau.
+
+### Validation de la reproductibilité
+
+| Test | Installation existante | Installation temporaire |
+|------|-------------------------|--------------------------|
+| Dépendances Python | Conforme | Conforme |
+| Tests API | 12/12 | 12/12 |
+| Tests Exporter | 12/12 | 12/12 |
+| Résultat | Réussi | Réussi |
+
+### Validation de la récupération
+
+| Indicateur | Résultat |
+|------------|----------|
+| Diagnostic global | 32/32 |
+| Liens du maillage | 7/7 |
+| Interfaces supervisées | 4/4 |
+| Connectivité E4 bidirectionnelle | 10/10 |
+| Perte de paquets E4 | 0 % |
+| Nœuds Kubernetes Ready | 2/2 |
+| Cible Prometheus disponible | Oui |
+
+### Livrables
+
+- network/install.sh
+- network/README.md
+- Scripts de configuration et de validation E4/E6
+
+### Conclusion
+
+Les dépendances Python ont été réinstallées avec succès
+dans un environnement isolé.
+
+Les 24 tests unitaires ont réussi dans les deux
+environnements Python.
+
+La plateforme réseau a également été restaurée après
+un arrêt et un redémarrage de l'instance EC2.
+
+### Prochaines étapes
+
+- Création de la Pull Request R3.
+- Déploiement sur l'infrastructure commune.
+- Validation des scénarios collectifs.
+- Préparation du rapport et de la vidéo de démonstration.

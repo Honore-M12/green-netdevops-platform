@@ -5,22 +5,31 @@ export KUBECONFIG="$HOME/.kube/e4-test.yaml"
 
 exec > >(tee "$HOME/e6-results.log") 2>&1
 
-sudo -v
 
-PID=$(sudo docker inspect -f '{{.State.Pid}}' k3d-e4-test-agent-0)
+PID=$(sudo -n docker inspect -f '{{.State.Pid}}' k3d-e4-test-agent-0)
 [[ "$PID" =~ ^[1-9][0-9]*$ ]]
 
 router() {
-    sudo docker exec clab-e4-router "$@"
+    sudo -n docker exec clab-e4-router "$@"
 }
 
 agent() {
-    sudo nsenter -t "$PID" -n "$@"
+    sudo -n nsenter -t "$PID" -n "$@"
 }
 
 restore() {
     router ip link set dev eth1 up
 }
+
+SERVER_IP=$(sudo -n docker inspect -f '{{(index .NetworkSettings.Networks "k3d-e4-test").IPAddress}}' k3d-e4-test-server-0)
+
+python3 -c 'import ipaddress, sys; ipaddress.IPv4Address(sys.argv[1])' "$SERVER_IP"
+
+echo "Kubernetes server: $SERVER_IP"
+
+agent ping -I eth0 -c 3 -W 2 "$SERVER_IP"
+
+agent ping -I e4lab0 -c 3 -W 2 10.254.40.1
 
 echo "=== ETAT INITIAL ==="
 router ip -br link show eth1
@@ -62,7 +71,7 @@ kubectl wait --for=condition=Ready \
   --timeout=10s
 
 agent ip route
-agent ping -I eth0 -c 3 -W 2 172.18.0.2
+agent ping -I eth0 -c 3 -W 2 "$SERVER_IP"
 
 echo "=== REACTIVATION ==="
 restore
