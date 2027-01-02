@@ -84,17 +84,19 @@ service_up() {
     local port=$3
     local pid
 
-    local url="http://127.0.0.1:$port/health"
+    local host=${4:-127.0.0.1}
+    local url="http://$host:$port/${5:-health}"
+    local appdir=${6:-$dir}
     local log="$logs/$dir.log"
 
-    if curl -fs --max-time 3 "$url" >/dev/null; then
+    if curl --noproxy "*" -fs --max-time 3 "$url" >/dev/null; then
         echo "[OK] $dir already running on port $port"
         return
     fi
 
     local sockets
 
-    sockets=$(ss -H -ltn "sport = :$port")
+    sockets=$(ss -H -ltn "src $host and sport = :$port")
 
     if [[ -n "$sockets" ]]; then
         echo "[ERROR] Port $port occupied"
@@ -104,8 +106,8 @@ service_up() {
     echo "Starting $dir..."
 
     nohup "$py" -m uvicorn "$app:app" \
-        --app-dir "$dir" \
-        --host 127.0.0.1 \
+        --app-dir "$appdir" \
+        --host "$host" \
         --port "$port" \
         </dev/null >>"$log" 2>&1 &
 
@@ -118,7 +120,7 @@ service_up() {
 
         kill -0 "$pid" 2>/dev/null || break
 
-        if curl -fs --max-time 2 "$url" >/dev/null; then
+        if curl --noproxy "*" -fs --max-time 2 "$url" >/dev/null; then
             echo "[OK] $dir started on port $port"
             return
         fi
@@ -134,6 +136,42 @@ service_up() {
 service_up api main 8080
 
 service_up exporters network_metrics 9108
+
+if [[ -n ${R3_K3D_NETWORK:-} ]]; then
+
+    case "$R3_K3D_NETWORK" in
+        k3d-e4-test|k3d-green) ;;
+        *)
+            echo "[ERROR] Unknown k3d network"
+            exit 1
+            ;;
+    esac
+
+    gw=$(sudo -n docker network inspect \
+        "$R3_K3D_NETWORK" \
+        --format '{{(index .IPAM.Config 0).Gateway}}')
+
+    if [[ ! "$gw" =~ ^172\.(1[6-9]|2[0-9]|3[01])\.[0-9]+\.[0-9]+$ ]]; then
+        echo "[ERROR] Unexpected gateway address"
+        exit 1
+    fi
+
+    ip -4 -o addr show |
+        awk '{print $4}' |
+        cut -d/ -f1 |
+        grep -Fx "$gw" >/dev/null
+
+    echo "[OK] Docker gateway detected: $gw"
+
+    service_up gateway metrics_gateway 9108 \
+        "$gw" metrics exporters
+
+    echo "[OK] Metrics gateway available"
+    echo "http://$gw:9108/metrics"
+
+else
+    echo "[INFO] Kubernetes gateway disabled"
+fi
 
 echo "Running global diagnostic..."
 

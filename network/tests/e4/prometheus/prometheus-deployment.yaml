@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: r3-prometheus
+  namespace: r3-monitoring-test
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: r3-prometheus
+  template:
+    metadata:
+      labels:
+        app: r3-prometheus
+    spec:
+      automountServiceAccountToken: false
+
+      securityContext:
+        fsGroup: 65534
+
+      containers:
+        - name: prometheus
+          image: prom/prometheus:v3.17.0
+
+          args:
+            - --config.file=/etc/prometheus/prometheus.yml
+            - --storage.tsdb.path=/prometheus
+            - --storage.tsdb.retention.time=6h
+            - --storage.tsdb.retention.size=500MB
+
+          ports:
+            - name: http
+              containerPort: 9090
+
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+
+          readinessProbe:
+            httpGet:
+              path: /-/ready
+              port: 9090
+            initialDelaySeconds: 5
+            periodSeconds: 5
+
+          volumeMounts:
+            - name: config
+              mountPath: /etc/prometheus
+              readOnly: true
+            - name: data
+              mountPath: /prometheus
+
+      volumes:
+        - name: config
+          configMap:
+            name: r3-prometheus-config
+        - name: data
+          emptyDir:
+            sizeLimit: 1Gi

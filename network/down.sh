@@ -56,7 +56,7 @@ stop_service() {
           "${args[1]:-}" != "-m" ||
           "${args[2]:-}" != "uvicorn" ||
           "${args[3]:-}" != "$module:app" ||
-          "${args[5]:-}" != "$service" ||
+          "${args[5]:-}" != "${4:-$service}" ||
           "${args[9]:-}" != "$port" ]]; then
 
         echo "[ERROR] Process identity mismatch"
@@ -82,6 +82,7 @@ stop_service() {
     exit 1
 }
 
+stop_service gateway metrics_gateway 9108 exporters
 stop_service exporters network_metrics 9108
 stop_service api main 8080
 

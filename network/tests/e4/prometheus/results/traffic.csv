@@ -1,0 +1,5 @@
+measurement,link_id,target_mbps,measured_mbps
+1,LINK-A2,50,50.221658
+2,LINK-A2,50,50.223072
+3,LINK-A2,50,50.221211
+4,LINK-A2,50,50.218019

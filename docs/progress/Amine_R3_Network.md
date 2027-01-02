@@ -687,3 +687,101 @@ un environnement vierge reste à vérifier.
 - Intégration avec Prometheus R2.
 - Validation sur le cluster Kubernetes commun.
 - Validation du cycle collectif Makefile.
+
+---
+
+## Jalon 11 - Intégration R3/R2 et validation Prometheus
+
+Date : 02/01/2027
+
+Branche : feature/network
+
+Commit précédent : 6a2a5a1
+
+### Objectif
+
+Valider la compatibilité entre la composante réseau
+R3 et le système de supervision prévu par R2.
+
+### Travaux réalisés
+
+- Analyse de la configuration Prometheus de R2.
+- Diagnostic de la résolution DNS Kubernetes.
+- Configuration personnalisée de CoreDNS sur E4.
+- Résolution de host.k3d.internal.
+- Développement du relais HTTP Metrics Gateway.
+- Détection dynamique de la passerelle Docker.
+- Intégration aux scripts de démarrage et d'arrêt.
+- Gestion des trois processus avec fichiers PID.
+- Validation de l'idempotence du démarrage.
+- Déploiement de Prometheus dans Kubernetes.
+- Collecte réelle des métriques réseau.
+- Génération de trafic UDP avec iPerf3.
+- Validation des changements d'état par PromQL.
+
+### Environnement expérimental
+
+| Composante | Configuration |
+|-----------|---------------|
+| Cluster | k3d e4-test |
+| Prometheus | 3.17.0 |
+| Namespace | r3-monitoring-test |
+| Job | green-network |
+| Cible | host.k3d.internal:9108 |
+| Intervalle de collecte | 15 secondes |
+| Routeurs FRRouting | 3 |
+| Liens supervisés | 4 |
+
+### Résultats de supervision
+
+| Indicateur | Résultat |
+|-----------|----------|
+| Disponibilité de la cible | 1 |
+| Interfaces supervisées | 4/4 |
+| Diagnostic global | 32/32 |
+| CPU Prometheus observé | 8m |
+| RAM Prometheus observée | 39 MiB |
+
+### Validation du trafic
+
+| Mesure | Débit en Mbit/s |
+|--------|-----------------|
+| Cible | 50 |
+| Mesure 1 | 50,222 |
+| Mesure 2 | 50,223 |
+| Mesure 3 | 50,221 |
+| Mesure 4 | 50,218 |
+| Moyenne | 50,221 |
+| Écart relatif | 0,442 % |
+
+### Validation du contrôle réseau
+
+- Quatre interfaces initialement actives.
+- Désactivation de LINK-A2 depuis FastAPI.
+- Confirmation de l'état DOWN dans Linux.
+- Détection du changement par Prometheus.
+- Maintien des trois autres interfaces actives.
+- Réactivation de LINK-A2.
+- Détection du retour à l'état UP.
+- Deux transitions détectées avec PromQL.
+- Restauration de la connectivité sans perte.
+
+### Conclusion
+
+Les expériences confirment la capacité de la
+composante R3 à exposer des métriques exploitables
+depuis Prometheus dans Kubernetes.
+
+La configuration respecte la cible de supervision
+définie par R2.
+
+Les essais ont été réalisés sur le cluster
+expérimental indépendant E4.
+
+### Prochaines étapes
+
+- Validation sur la plateforme commune.
+- Validation des dashboards Grafana avec R2.
+- Intégration complète avec le moteur R4.
+- Validation du démarrage collectif avec R1.
+- Préparation de la démonstration finale.
