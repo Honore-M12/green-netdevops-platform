@@ -1,0 +1,7 @@
+phase,link_id,target_mbps,measured_mbps,interface_status,result
+TRAFFIC_1,LINK-A2,50,50.236,up,PASS
+TRAFFIC_2,LINK-A2,50,50.219,up,PASS
+TRAFFIC_3,LINK-A2,50,50.206,up,PASS
+IDLE,LINK-A2,0,0.000,up,PASS
+DISABLE,LINK-A2,,,down,PASS
+RESTORE,LINK-A2,,,up,PASS

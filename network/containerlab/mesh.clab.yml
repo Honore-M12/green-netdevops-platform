@@ -1,0 +1,90 @@
+name: green
+
+topology:
+  nodes:
+
+    r1:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+        - ./configs/r1/frr.conf:/etc/frr/frr.conf:ro
+        - ./configs/r1/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - ip addr add 10.50.1.1/30 dev eth1
+        - ip addr add 10.50.2.1/30 dev eth2
+        - ip addr add 10.60.1.1/30 dev eth3
+        - ip addr add 10.60.2.1/30 dev eth4
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip link set eth3 up
+        - ip link set eth4 up
+
+    r2:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+        - ./configs/r2/frr.conf:/etc/frr/frr.conf:ro
+        - ./configs/r2/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - ip addr add 10.50.3.1/30 dev eth1
+        - ip addr add 10.60.1.2/30 dev eth2
+        - ip addr add 10.60.3.1/30 dev eth3
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip link set eth3 up
+
+    r3:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+        - ./configs/r3/frr.conf:/etc/frr/frr.conf:ro
+        - ./configs/r3/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - ip addr add 10.50.4.1/30 dev eth1
+        - ip addr add 10.60.2.2/30 dev eth2
+        - ip addr add 10.60.3.2/30 dev eth3
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip link set eth3 up
+
+    server-0:
+      kind: linux
+      image: alpine:3.22
+      cmd: tail -f /dev/null
+      exec:
+        - ip addr add 10.50.1.2/30 dev eth1
+        - ip link set eth1 up
+
+    agent-0:
+      kind: linux
+      image: alpine:3.22
+      cmd: tail -f /dev/null
+      exec:
+        - ip addr add 10.50.2.2/30 dev eth1
+        - ip link set eth1 up
+
+    agent-1:
+      kind: linux
+      image: alpine:3.22
+      cmd: tail -f /dev/null
+      exec:
+        - ip addr add 10.50.3.2/30 dev eth1
+        - ip link set eth1 up
+
+    agent-2:
+      kind: linux
+      image: alpine:3.22
+      cmd: tail -f /dev/null
+      exec:
+        - ip addr add 10.50.4.2/30 dev eth1
+        - ip link set eth1 up
+
+  links:
+    - endpoints: ["r1:eth1", "server-0:eth1"]
+    - endpoints: ["r1:eth2", "agent-0:eth1"]
+    - endpoints: ["r2:eth1", "agent-1:eth1"]
+    - endpoints: ["r3:eth1", "agent-2:eth1"]
+
+    - endpoints: ["r1:eth3", "r2:eth2"]
+    - endpoints: ["r1:eth4", "r3:eth2"]
+    - endpoints: ["r2:eth3", "r3:eth3"]

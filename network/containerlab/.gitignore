@@ -1,0 +1,4 @@
+# Containerlab generated files
+clab-*/
+*.bak
+*.log

@@ -1,0 +1,48 @@
+---
+- name: Verify network link status
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: true
+
+  vars_files:
+    - vars/links.yml
+
+  tasks:
+    - name: Validate link identifier
+      ansible.builtin.assert:
+        that:
+          - link_id is defined
+          - link_id | default('') in network_links
+        fail_msg: "Unknown or missing link identifier"
+
+    - name: Load link configuration
+      ansible.builtin.set_fact:
+        link: "{{ network_links[link_id] }}"
+
+    - name: Read real interface status
+      ansible.builtin.command:
+        argv:
+          - docker
+          - exec
+          - "{{ link.container }}"
+          - cat
+          - "/sys/class/net/{{ link.interface }}/operstate"
+      register: interface_state
+      changed_when: false
+
+    - name: Validate interface state
+      ansible.builtin.assert:
+        that:
+          - interface_state.stdout | trim in ['up', 'down']
+        fail_msg: "Unexpected interface state"
+
+    - name: Display network link information
+      ansible.builtin.debug:
+        msg:
+          link_id: "{{ link_id }}"
+          node: "{{ link.node }}"
+          router: "{{ link.router }}"
+          interface: "{{ link.interface }}"
+          protected: "{{ link.protected }}"
+          status: "{{ interface_state.stdout | trim }}"

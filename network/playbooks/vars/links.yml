@@ -1,0 +1,29 @@
+---
+network_links:
+  LINK-S0:
+    node: k3d-green-server-0
+    router: r1
+    container: clab-green-r1
+    interface: eth1
+    protected: true
+
+  LINK-A0:
+    node: k3d-green-agent-0
+    router: r1
+    container: clab-green-r1
+    interface: eth2
+    protected: true
+
+  LINK-A1:
+    node: k3d-green-agent-1
+    router: r2
+    container: clab-green-r2
+    interface: eth1
+    protected: false
+
+  LINK-A2:
+    node: k3d-green-agent-2
+    router: r3
+    container: clab-green-r3
+    interface: eth1
+    protected: false
