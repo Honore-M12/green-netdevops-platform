@@ -10,6 +10,7 @@ export PATH="$(dirname "$py"):$PATH"
 logs="$HOME/r3-results"
 
 mkdir -p "$logs"
+mkdir -p .runtime
 
 echo "======================================"
 echo " GREEN NETDEVOPS - PLATFORM STARTUP"
@@ -109,6 +110,7 @@ service_up() {
         </dev/null >>"$log" 2>&1 &
 
     pid=$!
+    echo "$pid" > ".runtime/$dir.pid"
 
     for i in {1..15}
     do

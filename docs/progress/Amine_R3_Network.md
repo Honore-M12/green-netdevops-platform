@@ -615,3 +615,75 @@ La boucle complète de décision automatique reste
 - Intégration avec les scripts de démarrage R1.
 - Raccordement au Prometheus de R2.
 - Intégration avec le cluster Kubernetes commun.
+
+---
+
+## Jalon 10 - Gestion du cycle de vie de la plateforme réseau
+
+Date : 02/01/2027
+
+Branche : feature/network
+
+Commit précédent : 7a0850c
+
+### Objectif
+
+Préparer l'intégration de la composante réseau R3
+avec les mécanismes de démarrage et d'arrêt de R1.
+
+### Travaux réalisés
+
+- Création de network/up.sh.
+- Création de network/down.sh.
+- Gestion des processus avec des fichiers PID.
+- Vérification de l'identité des processus.
+- Protection contre les démarrages multiples.
+- Détection des interfaces virtuelles manquantes.
+- Réparation de la topologie après redémarrage EC2.
+- Conservation du laboratoire Kubernetes E4.
+
+### Validation après redémarrage EC2
+
+Après un arrêt de l'instance AWS, les conteneurs
+Docker ont redémarré sans leurs interfaces virtuelles
+de laboratoire.
+
+Le script de démarrage a détecté cette anomalie.
+
+La commande de réparation explicite a permis de
+recréer la topologie et de restaurer les sept liens.
+
+### Résultats expérimentaux
+
+| Test | Résultat |
+|------|----------|
+| Détection des interfaces absentes | Réussi |
+| Redéploiement Containerlab | Réussi |
+| Restauration du maillage | 7/7 |
+| Diagnostic global | 32/32 |
+| Arrêt FastAPI | Réussi |
+| Arrêt exporter | Réussi |
+| Nettoyage des PID | Réussi |
+| Redémarrage des services | Réussi |
+| Idempotence du démarrage | Validée |
+| Interfaces supervisées | 4/4 UP |
+
+### Commandes disponibles
+
+    bash network/up.sh
+    bash network/down.sh
+    bash network/scripts/start-platform.sh --repair-mesh
+
+### État de l'intégration
+
+Les points d'entrée attendus par R1 sont disponibles.
+
+Le cycle des services a été validé sur un laboratoire
+préexistant. Le déploiement collectif complet depuis
+un environnement vierge reste à vérifier.
+
+### Prochaines étapes
+
+- Intégration avec Prometheus R2.
+- Validation sur le cluster Kubernetes commun.
+- Validation du cycle collectif Makefile.
